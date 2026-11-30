@@ -7,6 +7,7 @@ using SushiPanic.Game.Debugging;
 using SushiPanic.Game.Feedback;
 using SushiPanic.Game.Greybox;
 using SushiPanic.Game.Interaction;
+using SushiPanic.Game.Rules;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -32,6 +33,7 @@ namespace SushiPanic.Editor
     {
         public const string ScenePath = "Assets/_Project/Scenes/Main.unity";
 
+        private const string RulesSettingsPath ="Assets/_Project/Settings/RulesSettings.asset";
         private const string GestureSettingsPath = "Assets/_Project/Settings/GestureSettings.asset";
         private const int BoardCells = 6;
         private const float CellSize = 0.6f;
@@ -70,9 +72,11 @@ namespace SushiPanic.Editor
             var pointerInput = new GameObject("Pointer Input").AddComponent<PointerInput>();
             var debugHud = new GameObject("Debug HUD").AddComponent<DebugHud>();
             var gestureSettings = EditorAssets.GetOrCreateAsset<GestureSettings>(GestureSettingsPath);
+            var rulesSettings = EditorAssets.GetOrCreateAsset<RulesSettings>(RulesSettingsPath);
 
             var bootstrap = new GameObject("GameBootstrap").AddComponent<GameBootstrap>();
             var serialized = new SerializedObject(bootstrap);
+            SetReference(serialized, "_rules", rulesSettings);
             SetReference(serialized, "_camera", camera);
             SetReference(serialized, "_cameraRig", cameraRig);
             SetReference(serialized, "_pointerInput", pointerInput);

@@ -1,0 +1,30 @@
+using System.Collections.Generic;
+using System.Linq;
+using SushiPanic.Domain.Catalogue;
+
+namespace SushiPanic.Domain.Board
+{
+    /// <summary>Which dishes have appeared on the board at least once, for the "New dish!" bonus (spec §4).</summary>
+    internal sealed class DiscoveryLog
+    {
+        private readonly bool[][] _seenByChain;
+
+        public DiscoveryLog(IEnumerable<ChainDefinition> chains)
+        {
+            _seenByChain = chains.Select(chain => new bool[chain.LevelCount]).ToArray();
+        }
+
+        /// <summary>Marks the item as seen. Returns true only the first time.</summary>
+        public bool Record(Item item)
+        {
+            bool[] seen = _seenByChain[item.Chain];
+            if (seen[item.Level - 1])
+            {
+                return false;
+            }
+
+            seen[item.Level - 1] = true;
+            return true;
+        }
+    }
+}

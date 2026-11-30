@@ -11,9 +11,9 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 
 | Layer | Assembly | Folder (`Assets/_Project/`) |
 |---|---|---|
-| Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`. `Core/` holds `IRandom`, `IClock` and `Pcg32Random` |
+| Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`: `Core/` (`IRandom`, `IClock`, `Pcg32Random`), `Services/` (registry), `Catalogue/`, `Economy/`, `Board/`, `Gates/`, `Stations/` |
 | Feel | `SushiPanic.Feel` | `Scripts/Feel/`. `Spring` today; tweens, shake and pools in M4 |
-| Game | `SushiPanic.Game` | `Scripts/Game/`: `Interaction/`, `CameraControl/`, `Board/`, `Feedback/`, `UI/`, `Platform/`, `Debugging/`, `Greybox/` |
+| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Feedback/`, `UI/`, `Platform/`, `Debugging/`, `Greybox/` |
 | Tools | `SushiPanic.Editor` | `Scripts/Editor/` |
 | Tests | `SushiPanic.Tests.EditMode` | `Tests/EditMode/` |
 
@@ -27,7 +27,7 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 
 ## From a finger to a merge
 
-Steps 6 and 7 arrive with M3 and later.
+Step 6 has its rules since M3 and gets its view in M4; step 7 arrives with M4 and later.
 
 1. **`PointerInput`** polls EnhancedTouch, or the mouse in the editor. It drops pointers that start over UI, using the `EventSystem` it was given.
 2. **`GestureDispatcher`** asks `PhysicsWorldPicker` what is under a new pointer, then drives `GestureRecognizer`.
@@ -38,7 +38,7 @@ Steps 6 and 7 arrive with M3 and later.
 5. **`BoardDragConfinement` keeps a dragged item on the board (spec §4).**
    - While the finger is outside the board, the item waits at the point where the finger crossed the edge.
    - It follows again when the finger comes back.
-6. *(M3)* **On release, the view asks the domain board to resolve the drop.** The domain decides the result: move, merge, swap, gate prompt or bounce.
+6. **On release, the view calls `IBoardService.Drop`.** The domain decides the result: move, merge, swap, gate prompt, sale or return. `MergeRules` holds the decision as a pure function.
 7. *(M3+)* **Views and feedback react to the domain event,** following the feedback matrix in spec §12.
 
 ## Bootstrap and services
@@ -48,18 +48,18 @@ Steps 6 and 7 arrive with M3 and later.
 - If a scene reference is missing, it fails with "Rebuild the scene: Sushi Panic/Scene/Rebuild Main Scene".
 - It sets the target frame rate (60, with `vSyncCount = 0`).
 - It creates the debug HUD only when `Debug.isDebugBuild` is true.
-- **Today (M2)** there are no services yet. `GameBootstrap` wires the camera rig, picker, dispatcher and input by hand.
-- **From M3,** the service registry from the general skill arrives together with the first domain services: board, wallet, spawning.
-  - `GameBootstrap` registers the services and initialises them.
-  - Input routing becomes a service.
-  - Views reach services through `LazyService<T>`.
+- **Services (since M3).** `GameBootstrap` turns `RulesSettings` into a `GameCatalogue`, validates it, then registers `IWalletService`, `IGateService`, `IBoardService` and `IStationService` and calls `ServiceLocator.InitializeAll()`.
+  - `ServiceLocator` lives in `Domain/Services/`. While a service initialises, it refuses lookups the service didn't declare in `Dependencies`.
+  - The bootstrap clears the registry in `OnDestroy` and in a `SubsystemRegistration` load hook.
+- **Still wired by hand:** the camera rig, picker, dispatcher and input. In M4, input routing becomes a service, and the first views arrive together with `LazyService<T>`.
 
 `MainSceneBuilder` generates `Scenes/Main.unity`: change the builder and rebuild, and never edit the scene by hand. Greybox colours and primitives live in `GreyboxPalette` and `GreyboxPrimitives`.
 
 ## Recipes for this repo
 
 - **New rule.**
-  - Put it in `Scripts/Domain/<Feature>/` and its tests in `Tests/EditMode/`, using a seeded `Pcg32Random`.
+  - Put it in `Scripts/Domain/<Feature>/` and its tests in `Tests/EditMode/Domain/`.
+  - Tests build the real services with `DomainHarness`, which uses the spec numbers, a `FakeClock`, and a seeded `Pcg32Random` or a `ScriptedRandom`. Clear the `ServiceLocator` in `SetUp` and `TearDown`.
   - The rule's numbers come from the spec: chains, gates, spawn tables, economy.
   - When code needs a number the spec doesn't give, update the spec first.
 - **Something the player can touch.**
@@ -67,7 +67,14 @@ Steps 6 and 7 arrive with M3 and later.
   - Its collider goes on `GameLayers.Interactable`.
   - `MainSceneBuilder` creates it, and `GameBootstrap` calls its `Initialize`.
   - Routing changes get a case in `GestureDispatcherTests`, using its fakes.
-- **New tunable.** Add a field to an existing settings asset (`GestureSettings`), or create a new asset that `MainSceneBuilder` writes to `Settings/`.
+- **New service.**
+  - Add an interface `I<Name>Service : IService` and a sealed implementation in `Domain/<Feature>/`, or in `Game/` if it needs Unity.
+  - List every service it resolves in `Dependencies`, then register it in `GameBootstrap.RegisterServices`.
+  - Add it to `DomainHarness` too, so its declared dependencies are checked by every test that uses the harness.
+- **New tunable.**
+  - Gameplay numbers go in `RulesSettings`, with the spec value as the default.
+  - Feel and input numbers go in their own asset (`GestureSettings`), or in a new asset that `MainSceneBuilder` writes to `Settings/`.
+  - `RulesSettingsDataTests` checks the shipped asset against the spec.
 - **Juice.**
   - Use `Feel.Spring`, and wake and sleep the component like `SquashOnTap` does.
   - Look up the action's row in spec §12 first.

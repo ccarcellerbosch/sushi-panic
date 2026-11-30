@@ -263,16 +263,20 @@ All values live in a `FeelConfig` ScriptableObject. Feedback reacts to domain ev
 
 | Assembly | Contents | Depends on |
 |---|---|---|
-| `SushiPanic.Domain` | Board, merge rules, spawn tables, stations, gates, wallet, orders, upgrades, floor grid and pathfinding. Pure C# (`noEngineReferences: true`). | — |
+| `SushiPanic.Domain` | Service registry, board, merge rules, spawn tables, stations, gates, wallet, orders, upgrades, floor grid and pathfinding. Pure C# (`noEngineReferences: true`). | — |
 | `SushiPanic.Feel` | Springs, tweens, shake, pools. Reusable; knows nothing about the game. | UnityEngine |
-| `SushiPanic.Game` | ScriptableObject definitions, composition root, views, input, UI, feedback, save, audio, haptics. | Domain, Feel |
+| `SushiPanic.Game` | ScriptableObject definitions, bootstrap, views, input, UI, feedback, save, audio, haptics. | Domain, Feel |
 | `SushiPanic.Editor` | Procedural mesh kit, data validation, debug tools. | Game |
 | `SushiPanic.Tests` | EditMode tests. | Domain, Game |
 
 **Principles**
 - The domain is deterministic: `IRandom` and `IClock` are injected, and tests use fakes.
 - The domain raises events and presentation listens. Logic never calls feedback directly.
-- One composition root (`GameBootstrap`) wires everything by hand, with no DI framework.
+- Game systems are services. `GameBootstrap` registers each one by interface in `ServiceLocator` and initialises them in dependency order.
+  - Services resolve the services they declare.
+  - Views reach services through `LazyService<T>`.
+  - Controllers and rules get their dependencies through their constructors.
+  - There is no DI framework.
 - All tunables live in ScriptableObjects. All data is validated in the editor and by tests.
 - **Save:** versioned JSON DTOs. Autosave on pause/quit and, debounced, after changes.
 - Items, particles, coin flyers and popups are pooled, for 0 B of GC per frame during gameplay.
@@ -336,7 +340,7 @@ Measurements use the Unity Profiler on device (development build). Captures go i
 | M0 | This spec | Approved |
 | M1 | Project setup: URP mobile, Android, assemblies, tests, git/LFS, GitHub, README skeleton | An empty-scene APK runs on the 13T Pro; tests run in batchmode |
 | M2 | Greybox diorama, camera A/B, gesture routing | Framing chosen; tap, drag, pan and pinch never conflict on device |
-| M3 | Domain core: board, merge rules, spawn tables, stations, gates, wallet | All rules tested and green |
+| M3 | Domain core: service registry, board, merge rules, spawn tables, stations, gates, wallet | All rules tested and green |
 | M4 | Merge loop in 3D, Feel module v1, pooling | Full loop on device; 0 B GC while dragging and merging |
 | M5 | Cats (procedural animation, A*), orders, serving, HUD, coins | 3 orders served in a row; order-generation tests green |
 | M6 | Upgrades, Noodle unlock, new-dish banner, save with offline recharge | Kill-and-restore works; save tests green |
