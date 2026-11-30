@@ -18,6 +18,9 @@ namespace SushiPanic.Game.Board
         public float SurfaceHeight => transform.position.y;
         public Vector3 Center => transform.position + new Vector3(_columns * _cellSize * 0.5f, 0f, _rows * _cellSize * 0.5f);
 
+        /// <summary>The board surface in XZ (x = world X, y = world Z).</summary>
+        public Rect SurfaceRect => new Rect(transform.position.x, transform.position.z, _columns * _cellSize, _rows * _cellSize);
+
         public void Configure(int columns, int rows, float cellSize)
         {
             _columns = Mathf.Max(1, columns);

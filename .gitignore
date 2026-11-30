@@ -45,6 +45,10 @@ crashlytics-build.properties
 sysinfo.txt
 mono_crash.*
 
+# Machine-specific notes for Claude Code
+CLAUDE.local.md
+.claude/settings.local.json
+
 # OS
 .DS_Store
 Thumbs.db

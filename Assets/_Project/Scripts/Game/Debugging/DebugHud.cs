@@ -1,5 +1,6 @@
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
+using SushiPanic.Game.Platform;
 using SushiPanic.Game.UI;
 using UnityEngine;
 using UnityEngine.Events;
@@ -8,13 +9,12 @@ using UnityEngine.UI;
 namespace SushiPanic.Game.Debugging
 {
     /// <summary>
-    /// Development-only overlay: frame rate, board cell size in millimetres (spec rule: ≥ 8 mm) and camera
-    /// framing switches for the M2 A/B test. Built in code, so it needs no prefab and never ships in release builds.
+    /// Development-only overlay: frame rate, board cell size in millimetres on this screen, and a camera reset.
+    /// Built in code, so it needs no prefab and never ships in release builds.
     /// </summary>
     public sealed class DebugHud : MonoBehaviour
     {
-        private const float RefreshInterval = 0.25f;
-        private const float FallbackDpi = 160f;
+        private const float RefreshIntervalSeconds = 0.25f;
 
         private static readonly Color PanelColor = new Color(0.05f, 0.06f, 0.1f, 0.72f);
         private static readonly Color ButtonColor = new Color(0.16f, 0.2f, 0.32f, 0.9f);
@@ -49,20 +49,21 @@ namespace SushiPanic.Game.Debugging
             _windowTime += deltaTime;
             _windowFrames++;
             _worstFrame = Mathf.Max(_worstFrame, deltaTime);
-            if (_windowTime < RefreshInterval)
+            if (_windowTime < RefreshIntervalSeconds)
             {
                 return;
             }
 
-            float dpi = Screen.dpi > 0f ? Screen.dpi : FallbackDpi;
+            // Formatting allocates a string 4 times per second; acceptable for a development-only overlay.
+            float dpi = ScreenDensity.Dpi;
             Vector2 cellPixels = BoardScreenMetrics.MeasureCellPixels(_camera, _board, new Vector2(Screen.width, Screen.height));
-            float cellWidth = BoardScreenMetrics.PixelsToMillimetres(cellPixels.x, dpi);
-            float cellHeight = BoardScreenMetrics.PixelsToMillimetres(cellPixels.y, dpi);
+            float cellWidth = ScreenDensity.PixelsToMillimetres(cellPixels.x, dpi);
+            float cellHeight = ScreenDensity.PixelsToMillimetres(cellPixels.y, dpi);
 
             _stats.text =
                 $"{_windowFrames / _windowTime:0} fps · worst {_worstFrame * 1000f:0.0} ms\n" +
                 $"Cell {cellWidth:0.0} × {cellHeight:0.0} mm\n" +
-                $"{_cameraRig.FramingName} · zoom {_cameraRig.Size:0.0}";
+                $"Zoom {_cameraRig.Size:0.0}";
 
             _windowTime = 0f;
             _windowFrames = 0;
@@ -96,16 +97,10 @@ namespace SushiPanic.Game.Debugging
             _stats = CreateText(panel, 32, TextAnchor.MiddleLeft);
             Stretch(_stats.rectTransform, padding: 16f);
 
-            float y = -192f;
-            for (int i = 0; i < _cameraRig.FramingCount; i++)
-            {
-                int index = i;
-                CreateButton(safeArea, _cameraRig.GetFramingName(i), new Vector2(24f, y), () => _cameraRig.SetFraming(index, animate: true));
-                y -= 100f;
-            }
-
-            CreateButton(safeArea, "Reset view", new Vector2(24f, y), () => _cameraRig.ResetView(animate: true));
+            CreateButton(safeArea, "Reset view", new Vector2(24f, -192f), ResetCamera);
         }
+
+        private void ResetCamera() => _cameraRig.ResetView(animate: true);
 
         private void CreateButton(RectTransform parent, string label, Vector2 topLeft, UnityAction onClick)
         {
