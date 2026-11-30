@@ -10,8 +10,9 @@ Portfolio project focused on gameplay architecture, mobile performance and game 
 | Milestone | State |
 |---|---|
 | M0 · Slice spec | ✅ Done |
-| M1 · Project setup | 🔄 In progress |
-| M2–M10 | ⏳ Planned |
+| M1 · Project setup | ✅ Done |
+| M2 · Greybox, camera, gestures | 🔄 In progress |
+| M3–M10 | ⏳ Planned |
 
 ## Tech
 
@@ -25,9 +26,15 @@ Portfolio project focused on gameplay architecture, mobile performance and game 
 | Assembly | Role |
 |---|---|
 | `SushiPanic.Domain` | Pure C# gameplay rules, no Unity references (enforced by the compiler and by tests) |
-| `SushiPanic.Game` | Unity layer: composition root, views, input, UI, feedback, save |
-| `SushiPanic.Editor` | Project setup, build scripts, procedural asset kit, tooling |
+| `SushiPanic.Feel` | Reusable, allocation-free game-feel primitives (springs, later tweens and shakes) |
+| `SushiPanic.Game` | Unity layer: composition root, camera, input routing, views, UI, feedback, save |
+| `SushiPanic.Editor` | Project setup, scene builder, build scripts, framing capture, tooling |
 | `SushiPanic.Tests.EditMode` | Unit and architecture tests |
+
+Highlights so far:
+- **Gesture routing as a tested state machine:** a drag that starts on an item never moves the camera, a second finger turns a pan into a pinch, and leftover fingers are ignored until lifted.
+- **Exact orthographic camera maths:** pan and pinch keep the world point under the finger fixed, solved analytically instead of with raycasts.
+- **Scene built from code:** the greybox layout lives in `MainSceneBuilder`, so it is reviewable in diffs and rebuildable at will.
 
 ## Getting started
 

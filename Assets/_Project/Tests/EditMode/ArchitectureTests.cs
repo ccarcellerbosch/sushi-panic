@@ -2,6 +2,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using SushiPanic.Domain.Core;
+using SushiPanic.Feel;
 
 namespace SushiPanic.Tests.EditMode
 {
@@ -11,12 +12,12 @@ namespace SushiPanic.Tests.EditMode
     public sealed class ArchitectureTests
     {
         private static readonly Assembly DomainAssembly = typeof(IRandom).Assembly;
+        private static readonly Assembly FeelAssembly = typeof(Spring).Assembly;
 
         [Test]
         public void Domain_DoesNotReferenceUnity()
         {
-            string[] unityReferences = DomainAssembly.GetReferencedAssemblies()
-                .Select(reference => reference.Name)
+            string[] unityReferences = ReferencedNames(DomainAssembly)
                 .Where(name => name.StartsWith("UnityEngine") || name.StartsWith("UnityEditor") || name.StartsWith("Unity."))
                 .ToArray();
 
@@ -27,13 +28,22 @@ namespace SushiPanic.Tests.EditMode
         [Test]
         public void Domain_DoesNotReferenceOtherGameAssemblies()
         {
-            string[] gameReferences = DomainAssembly.GetReferencedAssemblies()
-                .Select(reference => reference.Name)
-                .Where(name => name.StartsWith("SushiPanic."))
-                .ToArray();
+            string[] gameReferences = ReferencedNames(DomainAssembly).Where(name => name.StartsWith("SushiPanic.")).ToArray();
 
             Assert.That(gameReferences, Is.Empty,
                 "SushiPanic.Domain is the innermost layer. Found: " + string.Join(", ", gameReferences));
         }
+
+        [Test]
+        public void Feel_DoesNotKnowAboutTheGame()
+        {
+            string[] gameReferences = ReferencedNames(FeelAssembly).Where(name => name.StartsWith("SushiPanic.")).ToArray();
+
+            Assert.That(gameReferences, Is.Empty,
+                "SushiPanic.Feel must stay reusable and game-agnostic. Found: " + string.Join(", ", gameReferences));
+        }
+
+        private static string[] ReferencedNames(Assembly assembly) =>
+            assembly.GetReferencedAssemblies().Select(reference => reference.Name).ToArray();
     }
 }

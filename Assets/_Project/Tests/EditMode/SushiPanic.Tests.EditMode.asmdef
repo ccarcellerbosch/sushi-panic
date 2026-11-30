@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "SushiPanic.Domain",
+        "SushiPanic.Feel",
         "SushiPanic.Game"
     ],
     "includePlatforms": [
