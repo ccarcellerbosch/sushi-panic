@@ -1,10 +1,19 @@
 using System;
+using System.Collections.Generic;
+using SushiPanic.Domain.Board;
+using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Core;
+using SushiPanic.Domain.Economy;
+using SushiPanic.Domain.Gates;
+using SushiPanic.Domain.Services;
+using SushiPanic.Domain.Stations;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
 using SushiPanic.Game.Debugging;
 using SushiPanic.Game.Greybox;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Platform;
+using SushiPanic.Game.Rules;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using Object = UnityEngine.Object;
@@ -12,8 +21,8 @@ using Object = UnityEngine.Object;
 namespace SushiPanic.Game
 {
     /// <summary>
-    /// Composition root: the only object that holds scene references. It builds the object graph by hand
-    /// (constructor injection for plain C#, Initialize for MonoBehaviours), so every dependency is explicit.
+    /// Entry point of the Main scene and the only object that holds scene references.
+    /// It registers the game services, then hands the scene objects what they need.
     /// </summary>
     [DefaultExecutionOrder(-1000)]
     public sealed class GameBootstrap : MonoBehaviour
@@ -28,6 +37,7 @@ namespace SushiPanic.Game
         [SerializeField] private BoardGrid _board;
 
         [Header("Config")]
+        [SerializeField] private RulesSettings _rules;
         [SerializeField] private GestureSettings _gestureSettings;
 
         [Header("Greybox test harness (M2)")]
@@ -43,6 +53,8 @@ namespace SushiPanic.Game
             // Android ignores vSyncCount, but the editor does not: keep both in sync so profiling matches the device.
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = _targetFrameRate;
+
+            RegisterServices();
 
             _cameraRig.Initialize(_camera, _board.Center);
 
@@ -66,8 +78,42 @@ namespace SushiPanic.Game
             }
         }
 
+        private void OnDestroy()
+        {
+            ServiceLocator.Clear();
+        }
+
+        // With domain reload off, the registry would otherwise keep the services of the previous play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearServicesOnLoad()
+        {
+            ServiceLocator.Clear();
+        }
+
+        private void RegisterServices()
+        {
+            GameCatalogue catalogue = _rules.ToCatalogue();
+            IReadOnlyList<string> problems = catalogue.Validate();
+            if (problems.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"{nameof(RulesSettings)} is invalid:\n- " + string.Join("\n- ", problems));
+            }
+
+            var clock = new SystemClock();
+            var random = new Pcg32Random(unchecked((ulong)clock.UtcNow.Ticks));
+
+            ServiceLocator.Register<IWalletService>(new WalletService());
+            ServiceLocator.Register<IGateService>(new GateService(catalogue.Chains));
+            ServiceLocator.Register<IBoardService>(
+                new BoardService(catalogue, new MergeBoard(catalogue.BoardColumns, catalogue.BoardRows), clock));
+            ServiceLocator.Register<IStationService>(new StationService(catalogue, clock, random));
+            ServiceLocator.InitializeAll();
+        }
+
         private void RequireReferences()
         {
+            Require(_rules, nameof(_rules));
             Require(_camera, nameof(_camera));
             Require(_cameraRig, nameof(_cameraRig));
             Require(_pointerInput, nameof(_pointerInput));

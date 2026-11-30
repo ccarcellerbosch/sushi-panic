@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Core;
+using SushiPanic.Domain.Economy;
+using SushiPanic.Domain.Gates;
+using SushiPanic.Domain.Services;
+
+namespace SushiPanic.Domain.Board
+{
+    public sealed class BoardService : IBoardService
+    {
+        /// <summary>How long a sale can be undone (spec §4). The undo toast lasts as long.</summary>
+        public static readonly TimeSpan SellUndoWindow = TimeSpan.FromSeconds(3);
+
+        private static readonly Type[] DependsOn = { typeof(IWalletService), typeof(IGateService) };
+
+        private readonly GameCatalogue _catalogue;
+        private readonly MergeBoard _board;
+        private readonly IClock _clock;
+        private readonly DiscoveryLog _discoveries;
+
+        private IWalletService _wallet;
+        private IGateService _gates;
+        private Sale? _lastSale;
+
+        public BoardService(GameCatalogue catalogue, MergeBoard board, IClock clock)
+        {
+            _catalogue = catalogue ?? throw new ArgumentNullException(nameof(catalogue));
+            _board = board ?? throw new ArgumentNullException(nameof(board));
+            _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+            _discoveries = new DiscoveryLog(catalogue.Chains);
+        }
+
+        public IReadOnlyList<Type> Dependencies => DependsOn;
+        public IReadOnlyMergeBoard Board => _board;
+
+        public event Action<int, Item, BoardPoint> OnItemSpawned;
+        public event Action<int, int> OnItemMoved;
+        public event Action<int, int, Item> OnItemsMerged;
+        public event Action<int, int> OnItemsSwapped;
+        public event Action<int, Item, int> OnItemSold;
+        public event Action<int, Item> OnSaleUndone;
+        public event Action<Item, int> OnDishDiscovered;
+
+        public void Initialize()
+        {
+            _wallet = ServiceLocator.GetService<IWalletService>();
+            _gates = ServiceLocator.GetService<IGateService>();
+        }
+
+        public bool TrySpawn(Item item, BoardPoint origin, out int cell)
+        {
+            if (!_board.TryFindClosestEmptyCell(origin, out cell))
+            {
+                return false;
+            }
+
+            _board.Place(cell, item);
+            OnItemSpawned?.Invoke(cell, item, origin);
+            Discover(item);
+            return true;
+        }
+
+        public DropOutcome Drop(int fromCell, DropTarget target)
+        {
+            Item dragged = ItemIn(fromCell);
+
+            switch (target.Kind)
+            {
+                case DropTargetKind.SellBin:
+                    Sell(fromCell, dragged);
+                    return DropOutcome.Sold;
+
+                case DropTargetKind.Cell when target.Cell != fromCell:
+                    return DropOnCell(fromCell, dragged, target.Cell);
+
+                default:
+                    return DropOutcome.Returned;
+            }
+        }
+
+        public GatePurchase BuyGateAndMerge(int fromCell, int intoCell)
+        {
+            Item dragged = ItemIn(fromCell);
+            if (DecideMerge(dragged, ItemIn(intoCell)) != DropOutcome.GateLocked)
+            {
+                throw new InvalidOperationException("These two cells do not need a gate to merge; use Drop instead.");
+            }
+
+            GatePurchase purchase = _gates.Buy(dragged.Chain, dragged.Level + 1);
+            if (purchase == GatePurchase.Bought)
+            {
+                Merge(fromCell, intoCell);
+            }
+
+            return purchase;
+        }
+
+        public bool TryUndoLastSale()
+        {
+            if (!_lastSale.HasValue)
+            {
+                return false;
+            }
+
+            Sale sale = _lastSale.Value;
+            if (_clock.UtcNow - sale.SoldAtUtc > SellUndoWindow)
+            {
+                _lastSale = null;
+                return false;
+            }
+
+            if (_board.TryGetItem(sale.Cell, out _) || !_wallet.TrySpend(sale.Coins))
+            {
+                return false;
+            }
+
+            _lastSale = null;
+            _board.Place(sale.Cell, sale.Item);
+            OnSaleUndone?.Invoke(sale.Cell, sale.Item);
+            return true;
+        }
+
+        public void Dispose()
+        {
+            OnItemSpawned = null;
+            OnItemMoved = null;
+            OnItemsMerged = null;
+            OnItemsSwapped = null;
+            OnItemSold = null;
+            OnSaleUndone = null;
+            OnDishDiscovered = null;
+        }
+
+        private DropOutcome DropOnCell(int fromCell, Item dragged, int targetCell)
+        {
+            if (!_board.TryGetItem(targetCell, out Item target))
+            {
+                _board.Move(fromCell, targetCell);
+                OnItemMoved?.Invoke(fromCell, targetCell);
+                return DropOutcome.Moved;
+            }
+
+            DropOutcome outcome = DecideMerge(dragged, target);
+            switch (outcome)
+            {
+                case DropOutcome.Merged:
+                    Merge(fromCell, targetCell);
+                    break;
+
+                case DropOutcome.Swapped:
+                    _board.Swap(fromCell, targetCell);
+                    OnItemsSwapped?.Invoke(fromCell, targetCell);
+                    break;
+            }
+
+            return outcome;
+        }
+
+        private DropOutcome DecideMerge(Item dragged, Item target)
+        {
+            ChainDefinition chain = _catalogue.Chains[dragged.Chain];
+            return MergeRules.Decide(dragged, target, chain.LevelCount, _gates.HighestReachableLevel(dragged.Chain));
+        }
+
+        private void Merge(int fromCell, int intoCell)
+        {
+            Item result = _board.Remove(fromCell).NextLevel();
+            _board.Remove(intoCell);
+            _board.Place(intoCell, result);
+            OnItemsMerged?.Invoke(fromCell, intoCell, result);
+            Discover(result);
+        }
+
+        private void Sell(int cell, Item item)
+        {
+            int coins = EconomyRules.SellValue(item.Level);
+            _board.Remove(cell);
+            _wallet.Add(coins);
+            _lastSale = new Sale(cell, item, coins, _clock.UtcNow);
+            OnItemSold?.Invoke(cell, item, coins);
+        }
+
+        private void Discover(Item item)
+        {
+            if (!_discoveries.Record(item))
+            {
+                return;
+            }
+
+            int bonus = EconomyRules.NewDishBonus(item.Level);
+            _wallet.Add(bonus);
+            OnDishDiscovered?.Invoke(item, bonus);
+        }
+
+        private Item ItemIn(int cell)
+        {
+            if (!_board.TryGetItem(cell, out Item item))
+            {
+                throw new ArgumentException(
+                    "Cell " + cell.ToString(CultureInfo.InvariantCulture) + " is empty; only items on the board can be dropped.", nameof(cell));
+            }
+
+            return item;
+        }
+
+        private readonly struct Sale
+        {
+            public Sale(int cell, Item item, int coins, DateTime soldAtUtc)
+            {
+                Cell = cell;
+                Item = item;
+                Coins = coins;
+                SoldAtUtc = soldAtUtc;
+            }
+
+            public int Cell { get; }
+            public Item Item { get; }
+            public int Coins { get; }
+            public DateTime SoldAtUtc { get; }
+        }
+    }
+}
