@@ -3,7 +3,10 @@
     "rootNamespace": "SushiPanic.Editor",
     "references": [
         "SushiPanic.Domain",
+        "SushiPanic.Feel",
         "SushiPanic.Game",
+        "Unity.InputSystem",
+        "UnityEngine.UI",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],
