@@ -1,0 +1,358 @@
+# Sushi Panic — Vertical Slice Spec
+
+> **Status:** Draft v0.1, pending approval · Milestone M0 · 2026-11-26
+> Source brief: *SUSHI PANIC — Game Design & Development Brief*. This document turns it into numbers, rules and checks.
+
+## 1. Purpose
+
+Portfolio piece to present the author as a **Senior Game Developer**. Within a few minutes, a reviewer should clearly see four things:
+
+| Pillar | What a reviewer should see |
+|---|---|
+| Architecture | Clean, modular, data-driven code. Gameplay rules live in a pure C# domain layer with no Unity dependency, covered by tests. |
+| Gameplay programming | A complete merge → order → upgrade → decorate loop with solid edge cases (full board, locked levels, invalid drops, save/restore). |
+| Mobile optimisation | Locked 60 fps, measured budgets, zero per-frame GC during gameplay, profiler evidence in the repo. |
+| Game feel | Every player action has layered, tunable feedback (motion, particles, sound, haptics), plus a **juice toggle** to show before/after. |
+
+Art is stylized and simple but cohesive. It supports the pillars; it is not one of them.
+
+## 2. Scope
+
+**In the slice**
+- One diorama restaurant (one room), portrait, fixed 3/4 orthographic camera with pan and pinch zoom.
+- One 6×6 merge board as a physical 3D object.
+- Two stations: **Sushi** (unlocked from the start) and **Noodle** (unlocked with coins).
+- Both chains defined with 15 levels in data; levels 1–8 have models and are reachable in the slice.
+- Ingredient gates (some levels unlock with coins).
+- Customer cats with orders, coins and four station upgrades.
+- Edit mode with five shop items and placement validation.
+- Save/load, offline recharge, short tutorial.
+
+**Out (later)**
+Steam and Tempura stations, extra rooms, waiter cats, wall/floor customisation, special customers, monetisation, cloud save, iOS.
+
+## 3. Core loop
+
+Tap a station → item lands on the board → drag and merge up the chain → serve the customer cat → earn coins → upgrade stations, unlock ingredients, buy furniture → better orders.
+
+## 4. Merge board
+
+- 6×6 grid on a 3D counter. Cell size is tuned in M2 so that a cell is **≥ 8 mm** on the Xiaomi 13T Pro at default zoom.
+- Items keep their cell; the board model is the source of truth, views only mirror it.
+
+**Drop rules**
+
+| Drop target | Result |
+|---|---|
+| Empty cell | Move |
+| Same chain and level; next level available | Merge into the target cell |
+| Same chain and level; next level is a gate not yet bought | Gate prompt (§6). If bought, the merge completes; otherwise both items return |
+| Same chain and level, both at level 15 | Swap |
+| Different item | Swap |
+| Sell bin (3D object next to the board) | Sell for its sell value; 3 s **Undo** toast |
+| Anywhere else | Return to origin |
+
+**New dish:** the first time a level is created, a "New dish!" banner shows and gives a bonus of 5 × its sell value.
+
+## 5. Stations (generators)
+
+- A tap uses 1 charge and spawns 1 item into the **empty cell closest to the station's output** (ties go to the lowest cell index). The item flies there in an arc.
+- **Board full:** the tap is rejected, no charge is used, and "board full" feedback plays.
+- Charges recharge over time, including while the app is closed (UTC timestamps, clamped to capacity).
+- Sushi is unlocked from the start; Noodle unlocks for **150 coins**.
+
+**Upgrades** (per station; levels 1–5 in the slice; level 1 is the base)
+
+| Upgrade | Effect at L1 / L2 / L3 / L4 / L5 | Cost to reach L2 / L3 / L4 / L5 |
+|---|---|---|
+| Speed | 4.0 / 3.4 / 2.9 / 2.5 / 2.1 s per charge | 40 / 90 / 200 / 450 |
+| Capacity | 15 / 20 / 25 / 30 / 40 max charges | 30 / 70 / 160 / 360 |
+| Quantity | 0 / 10 / 20 / 30 / 40 % chance of a bonus item per tap | 60 / 140 / 320 / 700 |
+| Quality | Spawn table Q1 / Q2 / Q3 / Q4 / Q5 | 100 / 250 / 600 / 1,400 |
+
+**Spawn tables** (authored, % per item level)
+
+| Quality | L1 | L2 | L3 | L4 | L5 |
+|---|---|---|---|---|---|
+| Q1 | 85 | 15 | 0 | 0 | 0 |
+| Q2 | 70 | 25 | 5 | 0 | 0 |
+| Q3 | 55 | 32 | 10 | 3 | 0 |
+| Q4 | 42 | 35 | 15 | 6 | 2 |
+| Q5 | 30 | 38 | 20 | 9 | 3 |
+
+**Spawn rules**
+- Each authored row must sum to 100 and have no negative values. This is checked in the editor and by tests.
+- **Locked levels spawn at 0 %.** At runtime, every level at or above the first gate not yet bought is set to 0. Its probability folds into the highest allowed level below it, so the effective table always sums to 100.
+  *Example:* Q3 without Nori → L1 55 %, L2 45 %.
+- Randomness goes through an injected `IRandom`, so tests are deterministic.
+
+## 6. Chains and ingredient gates
+
+Each chain has **15 levels**. Levels **3, 6, 9 and 12 are gates**. To reach a gate level, the player buys an ingredient once, because the dishes from that level onward use it. The purchase is permanent for that chain.
+
+| Gate level | 3 | 6 | 9 | 12 |
+|---|---|---|---|---|
+| Cost (coins) | 60 | 400 | 2,500 | 15,000 |
+
+The gate prompt appears when the player drops two items whose merge would reach a gate that has not been bought. It can also be opened from the station panel. It shows the ingredient, the dish it unlocks and the price.
+
+| L | Sushi Station | Sushi gate | Noodle Station | Noodle gate |
+|---|---|---|---|---|
+| 1 | Salmon Sashimi | | Fresh Noodles | |
+| 2 | Sashimi Trio | | Zaru Soba | |
+| 3 | Salmon Maki | **Nori** | Kake Udon | **Dashi** |
+| 4 | Maki Set | | Kitsune Udon | |
+| 5 | Futomaki | | Yakisoba | |
+| 6 | Tuna Nigiri | **Tuna** | Shoyu Ramen | **Ramen Egg** |
+| 7 | Nigiri Pair | | Miso Ramen | |
+| 8 | Uramaki | | Tonkotsu Ramen | |
+| 9 | Dragon Roll | **Unagi** | Chashu Ramen | **Chashu** |
+| 10 | Rainbow Roll | | Tantanmen | |
+| 11 | Temaki Trio | | Tsukemen | |
+| 12 | Chirashi Bowl | **Ikura** | Seafood Ramen | **Shrimp** |
+| 13 | Sushi Bento | | Ramen Set | |
+| 14 | Sushi Boat | | Noodle Feast | |
+| 15 | Grand Omakase Platter | | Golden Ramen Pot | |
+
+Levels 9–15 exist in data and show as silhouettes in the station panel, but they have no models in the slice.
+
+## 7. Customers and orders
+
+- One customer per table. The restaurant starts with **2 tables**; the shop sells up to 2 more.
+- An empty table gets a new customer after about 4 s. Customers walk on the floor grid (§9), sit down and show an order bubble.
+- An order asks for 1 item. After 5 completed orders, 25 % of orders ask for 2 items (×1.2 reward).
+- The requested level depends on the best level discovered in that chain:
+  - best − 1: 40 %
+  - best: 45 %
+  - best + 1: 15 %
+
+  The result is clamped to [2, highest level reachable without buying a new gate].
+- **Serving:** the order card at the top of the screen shows a **Serve** button when a matching item is on the board, and matching items get a badge on the board. On Serve, the item flies to the cat; the cat eats, pays and leaves.
+- **Cozy rules:** no patience timer and no failure. Tapping a customer lets you skip their order with no penalty.
+- The first order is scripted for the tutorial.
+
+**Values**
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Order reward `round(8 × 2.1^(L−1))` | 8 | 17 | 35 | 74 | 156 | 327 | 686 | 1,441 |
+| Sell value `2^(L−1)` | 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 |
+
+Selling is deliberately poor value: it exists to free cells, not to make money.
+
+## 8. Economy and pacing targets
+
+Coins are the only currency. Pacing targets for a first session, checked in playtests and tuned in data:
+
+| Time | Beat |
+|---|---|
+| 0:00–0:45 | Tutorial: tap, merge, serve the first order |
+| ~1:30 | First gate: buy Nori |
+| ~3:00 | Unlock the Noodle Station |
+| ~4:00 | First upgrade |
+| ~6:00 | First decoration placed |
+| ~12–15:00 | Level 6–7 reached, second gate |
+
+*Stretch:* an editor "economy bot" that simulates sessions to check these targets automatically.
+
+## 9. Restaurant, edit mode and shop
+
+- The floor uses a placement grid with 0.5 m cells. The same grid drives placement validation **and** cat pathfinding (A*). There is one source of truth and no runtime NavMesh rebakes.
+- **Fixed in the slice:** board, stations, entrance. **Movable:** tables and decorations.
+- **Edit mode** (button):
+  - Tap an object to select it and drag it to move it.
+  - A button rotates it 90°; another stores it back in the inventory.
+  - A ghost preview shows green or red.
+- **Placement is rejected** if it overlaps another object, covers a reserved cell (board, station front, entrance), or **cuts the path** from the entrance to any table seat (checked with BFS). The rejection message says why.
+
+**Shop (slice)**
+
+| Item | Price | Effect |
+|---|---|---|
+| Extra Table (max 2) | 250 | +1 customer slot |
+| Potted Bamboo | 40 | Decor |
+| Paper Lantern | 60 | Decor, glows |
+| Bench | 80 | Decor |
+| Maneki-neko | 150 | Decor, waves at customers |
+
+## 10. Camera and input
+
+- Orthographic 3/4 view with no rotation. Pinch zoom has limits; one-finger pan has bounds and inertia.
+- **Default framing:** board in the lower half of the screen (thumb zone), dining area above it, HUD and orders at the top.
+- **Two framings are tested on device in M2:**
+  - **A:** true isometric (45°, like the references). The board reads as a diamond.
+  - **B:** board-aligned 3/4. The board reads as a rectangle, with bigger cells.
+
+  Pick the one that keeps cells ≥ 8 mm without losing the diorama feel.
+- **Gesture routing:**
+
+  | Touch starts on… | Result |
+  |---|---|
+  | An item | Drag the item |
+  | A station | Tap |
+  | Empty space | Pan |
+  | Two fingers | Pinch zoom |
+  | Furniture, in edit mode | Move it |
+
+  Dragging an item never pans the camera.
+
+## 11. Art direction
+
+- **Primary reference:** the night yatai with the sushi cat.
+- **Secondary reference:** the isometric restaurant, for composition and warm wood only. Ignore its 2D rendering, human chefs and UI.
+
+**Look**
+- **Setting:** a miniature diorama on a base floating over a dark navy gradient, with cut-away walls and an open front.
+- **Shapes:** chunky, rounded and bevelled, with slightly exaggerated proportions and no thin details.
+- **Palette:** vermilion and orange woods, deep blue roof tiles, mustard cushions, cream. Seigaiha wave pattern as an accent.
+- **Night mood:** warm key light, cool ambient, emissive paper lanterns with bloom, floating embers.
+- **Cats:** round and chubby, with happy closed eyes and a chef cap. Customers vary by fur colour (black, ginger, white, calico, grey). They are animated **procedurally** (hop walk, squash and stretch, idle breathing, eating, happy bounce), so no skeletal rig is needed.
+- **UI:** warm wood and paper plates, rounded shapes, chunky numbers.
+
+**Asset source:** decision pending (§17).
+
+**Budgets** apply either way:
+
+| Asset | Max triangles |
+|---|---|
+| Food item | 2k |
+| Furniture | 4k |
+| Cat | 8k |
+| Environment | 40k |
+
+Textures are ≤ 1024² with ASTC compression.
+
+## 12. Game feel: feedback matrix
+
+All values live in a `FeelConfig` ScriptableObject. Feedback reacts to domain events and is decoupled from the logic, so a debug **juice toggle** can switch it off for the before/after video.
+
+| Event | Motion | Particles / VFX | Audio | Haptics |
+|---|---|---|---|---|
+| Tap station | Station squashes; item arcs to its cell and lands with a squash | Puff at the station | Pop with varied pitch | Light |
+| No charges / board full | Horizontal shake | Red flash on the station | "Nope" | Warning |
+| Pick item | Lifts and scales up, shadow grows; matching items pulse | — | Soft tick | Selection |
+| Drag | Follows the finger with smoothing, tilts toward movement | — | — | — |
+| Hover over valid merge | Target wobbles, magnet preview | Highlight ring | — | Selection |
+| Invalid drop | Elastic return | — | Soft thud | — |
+| Merge | Items pull together; new item pops with overshoot | Flash and sparkle ring | Pitch rises on quick merge combos | Medium |
+| New dish | Banner and item showcase | Confetti | Fanfare | Success |
+| Gate locked | Lock icon pops, items shake "no" | — | Lock click | Warning |
+| Gate bought | Ingredient card flips, merge completes | Burst | Fanfare | Success |
+| Serve | Item arcs to the cat; cat does a happy hop | Hearts | Chime | Light |
+| Pay | Coins burst and fly to the HUD one by one; counter rolls up with a punch | Coin trail | Coin ticks | Light ticks |
+| Upgrade | Station glows and bounces; stat number bumps | Level-up rings | Power-up | Medium |
+| Not enough coins | Button shakes, counter flashes red | — | Buzz | Warning |
+| Place furniture | Drops in with a squash | Dust puff | Thump | Light |
+
+## 13. Technical direction
+
+**Stack**
+- **Engine:** Unity **6000.0.63f1** (the Android module is already installed), with the URP mobile renderer.
+- **Build:** Android ARM64, IL2CPP, Vulkan, portrait locked.
+- **Input and UI:** Input System (enhanced touch), uGUI + TextMeshPro.
+- **No third-party runtime dependencies.** An in-house **Feel** module (springs, tweens, shake, pools) with zero allocations replaces DOTween. It keeps GC at zero and puts the game-feel code on show.
+- **Haptics:** a thin Android wrapper using `VibrationEffect` with amplitude, instead of `Handheld.Vibrate`.
+- **Version control:** Git with Git LFS for binary assets, hosted on GitHub. Code, UI and docs are in English.
+
+**Assemblies**
+
+| Assembly | Contents | Depends on |
+|---|---|---|
+| `SushiPanic.Domain` | Board, merge rules, spawn tables, stations, gates, wallet, orders, upgrades, floor grid and pathfinding. Pure C# (`noEngineReferences: true`). | — |
+| `SushiPanic.Feel` | Springs, tweens, shake, pools. Reusable; knows nothing about the game. | UnityEngine |
+| `SushiPanic.Game` | ScriptableObject definitions, composition root, views, input, UI, feedback, save, audio, haptics. | Domain, Feel |
+| `SushiPanic.Editor` | Procedural mesh kit, data validation, debug tools. | Game |
+| `SushiPanic.Tests` | EditMode tests. | Domain, Game |
+
+**Principles**
+- The domain is deterministic: `IRandom` and `IClock` are injected, and tests use fakes.
+- The domain raises events and presentation listens. Logic never calls feedback directly.
+- One composition root (`GameBootstrap`) wires everything by hand, with no DI framework.
+- All tunables live in ScriptableObjects. All data is validated in the editor and by tests.
+- **Save:** versioned JSON DTOs. Autosave on pause/quit and, debounced, after changes.
+- Items, particles, coin flyers and popups are pooled, for 0 B of GC per frame during gameplay.
+
+## 14. Mobile budgets (Xiaomi 13T Pro)
+
+| Metric | Budget |
+|---|---|
+| Frame rate | Locked 60 fps over a 10-min session (never below 55 from thermal throttling) |
+| CPU main thread | ≤ 8 ms |
+| Batches / SetPass calls | ≤ 100 / ≤ 25 |
+| Triangles on screen | ≤ 150k |
+| GC alloc during gameplay | 0 B per frame |
+| Shadows | 1 directional light, 1 cascade; no other shadow casters |
+| Additional lights | ≤ 4 small point lights without shadows; otherwise lanterns are emissive + bloom |
+| Post-processing | Bloom, colour grading, vignette; MSAA 4×; no SSAO or DoF |
+| Memory / APK size | < 400 MB / < 150 MB |
+
+Measurements use the Unity Profiler on device (development build). Captures go into `docs/perf/`. The 13T Pro is a high-end phone, so the budgets are set to also hold on mid-range devices.
+
+## 15. Definition of Done (slice)
+
+1. A first-time player, without help and in under 5 minutes:
+   - taps a station,
+   - merges,
+   - serves an order,
+   - unlocks Nori,
+   - buys an upgrade,
+   - and places a decoration.
+2. A 15-minute session reaches level 6–7 and unlocks the Noodle Station.
+3. `SushiPanic.Domain` has no Unity references. Every rule in §4–§9 has EditMode tests, and all are green.
+4. Data tests pass:
+   - every chain has 15 levels,
+   - gates are defined,
+   - every spawn table sums to 100,
+   - locked levels are at 0 after folding.
+5. Closing and reopening the app restores everything, checked by an automated round-trip test and a manual test:
+   - board,
+   - coins,
+   - upgrades,
+   - gates,
+   - stations,
+   - furniture,
+   - charges.
+6. Every budget in §14 is met on the 13T Pro, with captures in the repo.
+7. Every row of the feedback matrix is implemented, and the juice toggle works.
+8. The repo has:
+   - a README with GIFs, a 60–90 s video, an architecture diagram and a "what to look at" guide for reviewers;
+   - an APK attached to a GitHub release.
+
+## 16. Milestones
+
+**Workflow for each milestone**
+1. The work goes on its own branch and PR.
+2. Claude implements it with tests and checks it in batchmode: compile, tests, screenshots.
+3. You play the APK on the 13T Pro with the milestone checklist.
+4. Merge.
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | This spec | Approved |
+| M1 | Project setup: URP mobile, Android, assemblies, tests, git/LFS, GitHub, README skeleton | An empty-scene APK runs on the 13T Pro; tests run in batchmode |
+| M2 | Greybox diorama, camera A/B, gesture routing | Framing chosen; tap, drag, pan and pinch never conflict on device |
+| M3 | Domain core: board, merge rules, spawn tables, stations, gates, wallet | All rules tested and green |
+| M4 | Merge loop in 3D, Feel module v1, pooling | Full loop on device; 0 B GC while dragging and merging |
+| M5 | Cats (procedural animation, A*), orders, serving, HUD, coins | 3 orders served in a row; order-generation tests green |
+| M6 | Upgrades, Noodle unlock, new-dish banner, save with offline recharge | Kill-and-restore works; save tests green |
+| M7 | Edit mode, shop, placement validation | Paths and reserved cells can't be blocked; layout persists |
+| M8 | Art pass: kit, 16 dishes, cat, lighting, post-processing, VFX | Side-by-side with the reference approved |
+| M9 | Full feedback matrix, juice toggle, audio, haptics, tutorial | 1–2 fresh players meet DoD #1 |
+| M10 | Perf pass, release APK, README, video | All of §15 green |
+
+Art can start in parallel from M2.
+
+## 17. Open decisions
+
+Confirm or change each one:
+
+1. **Asset source.** Proposal:
+   - **Procedural stylized kit**, generated by editor code, for environment, furniture, stations and food. It gives a consistent look, low poly counts, one shared material and no licensing issues.
+   - **AI 3D generator** (Meshy, Tripo or Rodin) with your personal account for the cat. If the AI result doesn't fit, the cat is procedural too.
+2. The second station is **Noodle**, unlocked for 150 coins.
+3. Gates at levels 3, 6, 9 and 12, with the costs in §6.
+4. Night diorama look (§11).
+5. No timers or failure; orders can be skipped.
+6. In-house Feel module instead of DOTween.
+7. Cats move on the floor grid with A*, not NavMesh.
+8. Unity 6000.0.63f1.
