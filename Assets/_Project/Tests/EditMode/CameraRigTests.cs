@@ -41,24 +41,28 @@ namespace SushiPanic.Tests.EditMode
         }
 
         [Test]
-        public void EveryFraming_PutsTheBoardAtTheFramingPoint()
+        public void Reset_PutsTheBoardAtTheFramingPoint()
         {
-            for (int i = 0; i < _rig.FramingCount; i++)
-            {
-                _rig.SetFraming(i, animate: false);
-                Vector3 viewport = _camera.WorldToViewportPoint(FramingTarget);
+            Vector3 viewport = _camera.WorldToViewportPoint(FramingTarget);
 
-                Assert.That(viewport.x, Is.EqualTo(0.5f).Within(1e-3f), _rig.FramingName);
-                Assert.That(viewport.y, Is.EqualTo(0.3f).Within(1e-3f), _rig.FramingName);
-            }
+            Assert.That(viewport.x, Is.EqualTo(0.5f).Within(1e-3f));
+            Assert.That(viewport.y, Is.EqualTo(0.3f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Reset_RestoresTheDefaultZoom()
+        {
+            _rig.ZoomAt(1.5f, new Vector2(300f, 900f));
+            _rig.ResetView(animate: false);
+
+            Assert.That(_rig.Size, Is.EqualTo(_rig.Framing.DefaultSize).Within(1e-4f));
         }
 
         [Test]
         public void GroundAtScreen_MatchesWhatTheCameraSees()
         {
             var screenPoint = new Vector2(300f, 900f);
-            Vector3 ground = _rig.GroundAtScreen(screenPoint);
-            Vector3 projected = _camera.WorldToScreenPoint(ground);
+            Vector3 projected = _camera.WorldToScreenPoint(_rig.GroundAtScreen(screenPoint));
 
             Assert.That(projected.x, Is.EqualTo(screenPoint.x).Within(0.05f));
             Assert.That(projected.y, Is.EqualTo(screenPoint.y).Within(0.05f));
@@ -85,7 +89,7 @@ namespace SushiPanic.Tests.EditMode
                 _rig.ZoomAt(2f, new Vector2(540f, 1200f));
             }
 
-            Assert.That(_rig.Size, Is.EqualTo(CameraRig.DefaultFramings()[_rig.FramingIndex].MinSize).Within(1e-4f));
+            Assert.That(_rig.Size, Is.EqualTo(_rig.Framing.MinSize).Within(1e-4f));
         }
 
         [Test]

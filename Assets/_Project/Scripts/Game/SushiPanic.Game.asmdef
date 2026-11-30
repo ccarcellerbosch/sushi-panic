@@ -2,12 +2,12 @@
     "name": "SushiPanic.Game",
     "rootNamespace": "SushiPanic.Game",
     "references": [
-        "SushiPanic.Domain",
-        "SushiPanic.Feel",
-        "Unity.InputSystem",
-        "UnityEngine.UI",
-        "Unity.RenderPipelines.Core.Runtime",
-        "Unity.RenderPipelines.Universal.Runtime"
+        "GUID:699da188824c4df46b28edc864f2da11",
+        "GUID:924aef6e3f04ed24aa4d0eef20eff9b6",
+        "GUID:75469ad4d38634e559750d17036d5f7c",
+        "GUID:2bafac87e7f4b9b418d9448d219b01ab",
+        "GUID:df380645f10b7bc4b97d4f5eb6303d95",
+        "GUID:15fc0a57446b3144c949da3e2b9737a9"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

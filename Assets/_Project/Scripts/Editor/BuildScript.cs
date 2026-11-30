@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -40,8 +41,8 @@ namespace SushiPanic.Editor
 
             // summary.totalSize counts uncompressed content; the APK file on disk is what ships.
             var apk = new FileInfo(summary.outputPath);
-            string apkSize = apk.Exists ? $"{apk.Length / (1024f * 1024f):F1} MB" : "no file";
-            Debug.Log($"[BuildScript] {summary.result}: {summary.outputPath} ({apkSize}, {summary.totalTime:mm\\:ss})");
+            string apkSize = apk.Exists ? FormattableString.Invariant($"{apk.Length / (1024f * 1024f):F1} MB") : "no file";
+            Debug.Log(FormattableString.Invariant($"[BuildScript] {summary.result}: {summary.outputPath} ({apkSize}, {summary.totalTime:mm\\:ss})"));
 
             if (Application.isBatchMode)
             {

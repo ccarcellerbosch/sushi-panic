@@ -3,6 +3,7 @@ using System.Reflection;
 using NUnit.Framework;
 using SushiPanic.Domain.Core;
 using SushiPanic.Feel;
+using SushiPanic.Game;
 
 namespace SushiPanic.Tests.EditMode
 {
@@ -13,6 +14,7 @@ namespace SushiPanic.Tests.EditMode
     {
         private static readonly Assembly DomainAssembly = typeof(IRandom).Assembly;
         private static readonly Assembly FeelAssembly = typeof(Spring).Assembly;
+        private static readonly Assembly GameAssembly = typeof(GameBootstrap).Assembly;
 
         [Test]
         public void Domain_DoesNotReferenceUnity()
@@ -41,6 +43,19 @@ namespace SushiPanic.Tests.EditMode
 
             Assert.That(gameReferences, Is.Empty,
                 "SushiPanic.Feel must stay reusable and game-agnostic. Found: " + string.Join(", ", gameReferences));
+        }
+
+        [Test]
+        public void RuntimeCode_DoesNotDependOnTheEditor()
+        {
+            Assembly[] runtimeAssemblies = { DomainAssembly, FeelAssembly, GameAssembly };
+            string[] editorReferences = runtimeAssemblies
+                .SelectMany(ReferencedNames)
+                .Where(name => name.StartsWith("UnityEditor") || name == "SushiPanic.Editor")
+                .ToArray();
+
+            Assert.That(editorReferences, Is.Empty,
+                "Runtime assemblies must build without the editor. Found: " + string.Join(", ", editorReferences));
         }
 
         private static string[] ReferencedNames(Assembly assembly) =>

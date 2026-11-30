@@ -39,6 +39,7 @@ Tap a station → item lands on the board → drag and merge up the chain → se
 
 - 6×6 grid on a 3D counter. Cell size is tuned in M2 so that a cell is **≥ 8 mm** on the Xiaomi 13T Pro at default zoom.
 - Items keep their cell; the board model is the source of truth, views only mirror it.
+- **A dragged item never leaves the board.** It follows the finger while the finger is over the board. If the finger leaves, the item stays at the edge where the finger crossed it, and follows again when the finger comes back. Releasing outside the board drops the item on the cell under it.
 
 **Drop rules**
 
@@ -179,11 +180,15 @@ Coins are the only currency. Pacing targets for a first session, checked in play
 
 - Orthographic 3/4 view with no rotation. Pinch zoom has limits; one-finger pan has bounds and inertia.
 - **Default framing:** board in the lower half of the screen (thumb zone), dining area above it, HUD and orders at the top.
-- **Two framings are tested on device in M2:**
-  - **A:** true isometric (45°, like the references). The board reads as a diamond.
-  - **B:** board-aligned 3/4. The board reads as a rectangle, with bigger cells.
+- **Framing (decided on device in M2): 3/4 view, pitch 45°, yaw 25°, default orthographic size 5.75.**
 
-  Pick the one that keeps cells ≥ 8 mm without losing the diorama feel.
+  Three options were rendered at the 13T Pro resolution and tried on the phone:
+
+  | Framing | Cell | Board width | Verdict |
+  |---|---|---|---|
+  | Iso 45° | 10.9 × 6.3 mm | 94 % | Diamond board, dining area off-screen |
+  | **3/4 25°** | 10.7 × 7.6 mm | 92 % | **Chosen:** diorama feel and the biggest cells |
+  | Front 0° | 8.4 × 6.5 mm | 73 % | Most readable, but flat |
 - **Gesture routing:**
 
   | Touch starts on… | Result |

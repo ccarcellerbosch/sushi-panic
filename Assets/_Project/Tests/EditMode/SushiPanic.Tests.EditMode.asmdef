@@ -2,11 +2,11 @@
     "name": "SushiPanic.Tests.EditMode",
     "rootNamespace": "SushiPanic.Tests",
     "references": [
-        "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner",
-        "SushiPanic.Domain",
-        "SushiPanic.Feel",
-        "SushiPanic.Game"
+        "GUID:27619889b8ba8c24980f49ee34dbb44a",
+        "GUID:0acc523941302664db1f4e527237feb3",
+        "GUID:699da188824c4df46b28edc864f2da11",
+        "GUID:924aef6e3f04ed24aa4d0eef20eff9b6",
+        "GUID:fd624546166c66b48bae467b41516234"
     ],
     "includePlatforms": [
         "Editor"

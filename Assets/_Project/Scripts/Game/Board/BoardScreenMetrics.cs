@@ -3,13 +3,10 @@ using UnityEngine;
 namespace SushiPanic.Game.Board
 {
     /// <summary>
-    /// Measures how big the board looks on screen. Used by the debug HUD on device and by the framing capture
-    /// tool, to check the spec's touch-target rule (cells ≥ 8 mm).
+    /// Measures how big the board looks on screen, to check the touch-target rule (spec §4) on device and in captures.
     /// </summary>
     public static class BoardScreenMetrics
     {
-        private const float MillimetresPerInch = 25.4f;
-
         /// <summary>Screen-space bounding box (pixels) of the cell nearest the board centre.</summary>
         public static Vector2 MeasureCellPixels(Camera camera, BoardGrid board, Vector2 screenSize)
         {
@@ -21,8 +18,6 @@ namespace SushiPanic.Game.Board
         /// <summary>Screen-space bounding box (pixels) of the whole board.</summary>
         public static Vector2 MeasureBoardPixels(Camera camera, BoardGrid board, Vector2 screenSize) =>
             MeasureQuad(camera, board.Center, board.Columns * board.CellSize * 0.5f, board.Rows * board.CellSize * 0.5f, screenSize);
-
-        public static float PixelsToMillimetres(float pixels, float dpi) => pixels / dpi * MillimetresPerInch;
 
         private static Vector2 MeasureQuad(Camera camera, Vector3 center, float halfX, float halfZ, Vector2 screenSize)
         {

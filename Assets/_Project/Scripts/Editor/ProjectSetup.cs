@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using SushiPanic.Game;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
@@ -15,6 +16,7 @@ namespace SushiPanic.Editor
     public static class ProjectSetup
     {
         private const string RenderPipelinePath = "Assets/_Project/Settings/Mobile_RPAsset.asset";
+        private const string TagManagerPath = "ProjectSettings/TagManager.asset";
         private const string ApplicationId = "com.criscarceller.sushipanic";
 
         [MenuItem("Sushi Panic/Setup/Apply Project Settings")]
@@ -22,6 +24,7 @@ namespace SushiPanic.Editor
         {
             ApplyPlayerSettings();
             ApplyGraphicsSettings();
+            EnsureInteractableLayer();
 
             if (File.Exists(MainSceneBuilder.ScenePath))
             {
@@ -44,6 +47,32 @@ namespace SushiPanic.Editor
                 Debug.LogException(exception);
                 EditorApplication.Exit(1);
             }
+        }
+
+        /// <summary>Names the physics layer that input raycasts target (<see cref="GameLayers.Interactable"/>).</summary>
+        public static void EnsureInteractableLayer()
+        {
+            UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath(TagManagerPath);
+            if (assets.Length == 0)
+            {
+                throw new FileNotFoundException("TagManager not found.", TagManagerPath);
+            }
+
+            var tagManager = new SerializedObject(assets[0]);
+            SerializedProperty layer = tagManager.FindProperty("layers").GetArrayElementAtIndex(GameLayers.Interactable);
+            if (layer.stringValue == GameLayers.InteractableName)
+            {
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(layer.stringValue))
+            {
+                throw new InvalidOperationException(
+                    $"Layer {GameLayers.Interactable} is already named '{layer.stringValue}'; GameLayers expects '{GameLayers.InteractableName}'.");
+            }
+
+            layer.stringValue = GameLayers.InteractableName;
+            tagManager.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void ApplyPlayerSettings()
