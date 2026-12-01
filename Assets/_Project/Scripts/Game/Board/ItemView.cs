@@ -19,6 +19,8 @@ namespace SushiPanic.Game.Board
         [SerializeField] private Collider _collider;
         [Tooltip("Greybox level number; the dish models of the art pass replace it.")]
         [SerializeField] private TMP_Text _label;
+        [Tooltip("Shown while a customer is waiting for this dish (spec §7).")]
+        [SerializeField] private GameObject _wantedBadge;
 
         private ItemFeel _feel;
         private ItemMotion _motion;
@@ -31,6 +33,8 @@ namespace SushiPanic.Game.Board
 
         /// <summary>Where the item rests: the centre of its cell, on the board surface.</summary>
         public Vector3 Home { get; private set; }
+
+        public Item Item { get; private set; }
 
         /// <summary>Called once, when the pool creates the view.</summary>
         public void Setup(ItemFeel feel, Vector3 shakeAxis, Quaternion labelRotation, IItemDragHandler dragHandler,
@@ -45,10 +49,13 @@ namespace SushiPanic.Game.Board
 
         public void Show(Item item, Mesh mesh, Material material)
         {
+            Item = item;
             _meshFilter.sharedMesh = mesh;
             _renderer.sharedMaterial = material;
             _label.SetText("{0}", item.Level);
         }
+
+        public void SetWanted(bool isWanted) => _wantedBadge.SetActive(isWanted);
 
         public void AssignCell(int cell, Vector3 home)
         {
@@ -96,6 +103,7 @@ namespace SushiPanic.Game.Board
         {
             _isRetiring = true;
             _collider.enabled = false;
+            _wantedBadge.SetActive(false);
             _motion.ArcTo(to, arc, ArcEnding.Shrink);
             Wake();
         }

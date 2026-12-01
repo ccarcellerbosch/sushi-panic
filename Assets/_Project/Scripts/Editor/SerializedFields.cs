@@ -24,6 +24,13 @@ namespace SushiPanic.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        public static void Set(Object target, string field, float value)
+        {
+            var serialized = new SerializedObject(target);
+            Property(serialized, field).floatValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         public static void Set(Object target, string field, Object[] values)
         {
             var serialized = new SerializedObject(target);

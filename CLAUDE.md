@@ -20,7 +20,7 @@ $unity = "C:\Program Files\Unity\Hub\Editor\6000.0.63f1\Editor\Unity.exe"
 # Rebuild the generated Main scene
 & $unity -batchmode -projectPath . -buildTarget Android -executeMethod SushiPanic.Editor.MainSceneBuilder.RebuildBatch -quit -logFile Logs/rebuild.log
 
-# Render the camera at the Xiaomi 13T Pro resolution (default, zoomed out, full board of dishes) → Logs/framing/
+# Render the camera at the Xiaomi 13T Pro resolution (default, zoomed out, full board with seated customers) → Logs/framing/
 & $unity -batchmode -projectPath . -buildTarget Android -executeMethod SushiPanic.Editor.FramingCapture.CaptureBatch -quit -logFile Logs/capture.log
 
 # Development APK → Builds/Android/

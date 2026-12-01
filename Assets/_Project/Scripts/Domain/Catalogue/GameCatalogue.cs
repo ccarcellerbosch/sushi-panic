@@ -2,11 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using SushiPanic.Domain.Board;
+using SushiPanic.Domain.Floor;
+using SushiPanic.Domain.Orders;
 
 namespace SushiPanic.Domain.Catalogue
 {
     /// <summary>
-    /// Every authored number the rules need: board size, chains, gates, stations, spawn table and upgrades.
+    /// Every authored number the rules need: board size, chains, gates, stations, spawn table, upgrades, the floor
+    /// and the orders.
     /// Built once at start-up from the settings assets; the services treat it as read-only.
     /// </summary>
     public sealed class GameCatalogue
@@ -23,7 +27,9 @@ namespace SushiPanic.Domain.Catalogue
             IEnumerable<ChainDefinition> chains,
             IEnumerable<StationDefinition> stations,
             SpawnTable spawnTable,
-            UpgradeTable upgrades)
+            UpgradeTable upgrades,
+            FloorPlan floor,
+            OrderTable orders)
         {
             BoardColumns = boardColumns;
             BoardRows = boardRows;
@@ -31,6 +37,8 @@ namespace SushiPanic.Domain.Catalogue
             _stations = stations?.ToArray() ?? throw new ArgumentNullException(nameof(stations));
             SpawnTable = spawnTable ?? throw new ArgumentNullException(nameof(spawnTable));
             Upgrades = upgrades ?? throw new ArgumentNullException(nameof(upgrades));
+            Floor = floor ?? throw new ArgumentNullException(nameof(floor));
+            Orders = orders ?? throw new ArgumentNullException(nameof(orders));
         }
 
         public int BoardColumns { get; }
@@ -39,6 +47,8 @@ namespace SushiPanic.Domain.Catalogue
         public IReadOnlyList<StationDefinition> Stations => _stations;
         public SpawnTable SpawnTable { get; }
         public UpgradeTable Upgrades { get; }
+        public FloorPlan Floor { get; }
+        public OrderTable Orders { get; }
 
         /// <summary>Checks the data against the rules of the spec. Returns one readable line per problem; empty means valid.</summary>
         public IReadOnlyList<string> Validate()
@@ -59,6 +69,10 @@ namespace SushiPanic.Domain.Catalogue
             {
                 problems.Add("The spawn table needs one row per quality upgrade level.");
             }
+
+            Floor.Validate(problems);
+            Orders.Validate(problems);
+            ValidateOrdersAgainstChains(problems);
 
             return problems;
         }
@@ -147,6 +161,32 @@ namespace SushiPanic.Domain.Catalogue
             foreach (string duplicate in Duplicates(_stations.Select(station => station.Id)))
             {
                 problems.Add("Two stations share the id '" + duplicate + "'.");
+            }
+        }
+
+        // Orders never ask for a level behind a gate the player hasn't bought, so the lowest order level and the
+        // scripted first order must come before every chain's first gate.
+        private void ValidateOrdersAgainstChains(ICollection<string> problems)
+        {
+            foreach (ChainDefinition chain in _chains)
+            {
+                if (chain.Gates.Count > 0 && chain.Gates[0].Level <= Orders.MinLevel)
+                {
+                    problems.Add("Chain '" + chain.Id + "' has its first gate at or below the lowest order level.");
+                }
+            }
+
+            Item first = Orders.FirstOrder;
+            if (first.Chain >= _chains.Length)
+            {
+                problems.Add("The first order points to a chain that does not exist.");
+                return;
+            }
+
+            ChainDefinition firstChain = _chains[first.Chain];
+            if (firstChain.Gates.Count > 0 && first.Level >= firstChain.Gates[0].Level)
+            {
+                problems.Add("The first order asks for a dish behind a gate.");
             }
         }
 

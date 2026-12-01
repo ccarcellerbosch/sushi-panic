@@ -43,12 +43,15 @@ namespace SushiPanic.Domain.Board
         public event Action<int, Item, int> OnItemSold;
         public event Action<int, Item> OnSaleUndone;
         public event Action<Item, int> OnDishDiscovered;
+        public event Action<int, Item, int> OnItemServed;
 
         public void Initialize()
         {
             _wallet = ServiceLocator.GetService<IWalletService>();
             _gates = ServiceLocator.GetService<IGateService>();
         }
+
+        public int BestDiscoveredLevel(int chain) => _discoveries.BestLevel(chain);
 
         public bool TrySpawn(Item item, BoardPoint origin, out int cell)
         {
@@ -136,6 +139,14 @@ namespace SushiPanic.Domain.Board
             return true;
         }
 
+        public Item TakeForOrder(int cell, int table)
+        {
+            Item item = ItemIn(cell);
+            _board.Remove(cell);
+            OnItemServed?.Invoke(cell, item, table);
+            return item;
+        }
+
         public void Dispose()
         {
             OnItemSpawned = null;
@@ -145,6 +156,7 @@ namespace SushiPanic.Domain.Board
             OnItemSold = null;
             OnSaleUndone = null;
             OnDishDiscovered = null;
+            OnItemServed = null;
         }
 
         private DropOutcome Decide(int fromCell, Item dragged, DropTarget target)

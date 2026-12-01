@@ -11,14 +11,14 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 
 | Layer | Assembly | Folder (`Assets/_Project/`) |
 |---|---|---|
-| Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`: `Core/` (`IRandom`, `IClock`, `Pcg32Random`), `Services/` (registry), `Catalogue/`, `Economy/`, `Board/`, `Gates/`, `Stations/` |
+| Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`: `Core/` (`IRandom`, `IClock`, `Pcg32Random`), `Services/` (registry), `Catalogue/`, `Economy/`, `Board/`, `Gates/`, `Stations/`, `Floor/` (grid and A*), `Orders/` |
 | Feel | `SushiPanic.Feel` | `Scripts/Feel/`: `Spring`, `Tween` and `Ease`, `Shake`, `Arc`, `Damp`, `SquashStretch`, `Pool<T>`, and the `*Tuning` structs that config assets use |
-| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Stations/`, `Dishes/`, `Feedback/`, `UI/`, `Platform/`, `Debugging/` |
+| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Stations/`, `Dining/`, `Dishes/`, `Feedback/`, `UI/`, `Platform/`, `Debugging/` |
 | Tools | `SushiPanic.Editor` | `Scripts/Editor/` |
 | Tests | `SushiPanic.Tests.EditMode` | `Tests/EditMode/` |
 
 - The project is small, so it has one assembly per layer, and features are folders inside them.
-- Namespaces follow the folders. Keep the dependencies between feature folders one way: `Board` uses `UI` (the gate prompt), and both use `Dishes`. A feature gets its own assembly only if it grows big enough, as the general skill describes.
+- Namespaces follow the folders. Keep the dependencies between feature folders one way: `Board` uses `UI` (the gate prompt) and `Dining` (where served dishes fly), and all of them use `Dishes`. A feature gets its own assembly only if it grows big enough, as the general skill describes.
 - `ArchitectureTests` enforces the direction of references:
   - Domain references no Unity and no other `SushiPanic.*` assembly;
   - Feel references no `SushiPanic.*` assembly;
@@ -45,6 +45,16 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
    - Motion lives in `ItemMotion`, a plain class the view applies to its transform.
    - The rest of the feedback matrix (spec §12: particles, audio, haptics) arrives in M9, listening to the same events.
 
+## From a customer to coins
+
+1. **`RulesTicker` calls `IOrderService.Tick()`.** An empty table gets a customer once its arrival time has passed. The first order is scripted, and the rest roll around the best dish discovered (spec §7).
+2. **`DiningView` seats a pooled `CustomerView`.** It asks `IFloorService` for an A* path from the entrance to the seat, on the floor grid of the rules (spec §9). `CatMotion` walks it with hops.
+3. **`OrderCardsView` shows a card per table.** Its Serve button appears when `IOrderService.CanServe` says the board holds the dishes, and `BoardView` badges the wanted items.
+4. **Serve calls `IOrderService.Serve`.** It takes the dishes off the board (`IBoardService.TakeForOrder`, lowest cells first) and pays.
+   - `BoardView` flies each dish to `DiningView.ServeTarget(table)`.
+   - The cat eats and cheers, then walks out. `CoinCounterView` rolls the balance up.
+5. **A tap on a customer skips the order,** with no penalty.
+
 ## Bootstrap and services
 
 `GameBootstrap` is the entry point of `Main.unity`.
@@ -52,17 +62,20 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 - If a scene reference is missing, it fails with "Rebuild the scene: Sushi Panic/Scene/Rebuild Main Scene".
 - It sets the target frame rate (60, with `vSyncCount = 0`).
 - It creates the debug HUD only when `Debug.isDebugBuild` is true.
-- **Services (since M3).** `GameBootstrap` turns `RulesSettings` into a `GameCatalogue`, validates it, then registers `IWalletService`, `IGateService`, `IBoardService` and `IStationService` and calls `ServiceLocator.InitializeAll()`.
+- **Services.** `GameBootstrap` turns `RulesSettings` into a `GameCatalogue`, validates it, then registers `IWalletService`, `IGateService`, `IBoardService`, `IStationService`, `IFloorService` and `IOrderService` and calls `ServiceLocator.InitializeAll()`.
   - `ServiceLocator` lives in `Domain/Services/`. While a service initialises, it refuses lookups the service didn't declare in `Dependencies`.
   - The bootstrap clears the registry in `OnDestroy` and in a `SubsystemRegistration` load hook.
 - **Still wired by hand:** the camera rig, picker, dispatcher and input. Nothing else needs them, so they don't need to be services.
-- **Views** (`BoardView`, `StationView`, `SellBinView`, the UI views) get their scene references from `MainSceneBuilder` and their services through `LazyService<T>`.
+- **Views** (`BoardView`, `StationView`, `SellBinView`, `DiningView`, the UI views) get their scene references from `MainSceneBuilder` and their services through `LazyService<T>`.
+- **Time-based rules** (station recharge, customer arrivals) move on through `RulesTicker`, which ticks them every frame.
   - The bootstrap runs first (`DefaultExecutionOrder(-1000)`), so views can resolve services in `Awake`.
   - Views that sleep by disabling themselves subscribe in `Awake` and unsubscribe in `OnDestroy`: `OnDisable` would drop their subscriptions every time they go to sleep.
-- **Checks at start-up:** the rules, the dish catalogue against the rules, and the scene's board size against the rules. Any mismatch throws with the list of problems.
+- **Checks at start-up:** the rules (every seat must be reachable from the entrance), the dish catalogue against the rules, and the scene's board and floor sizes against the rules. Any mismatch throws with the list of problems.
 
 `MainSceneBuilder` generates `Scenes/Main.unity`: change the builder and rebuild, and never edit the scene by hand.
-- `GameplayBuilder` builds the board, stations and sell bin from the rules, and wires the views. `UiBuilder` builds the canvas, and `ItemPrefabBuilder` the pooled item prefab.
+- `GameplayBuilder` builds the board, stations and sell bin from the rules, and wires the views. `DiningBuilder` builds the floor grid, tables and stools from the floor plan.
+- `UiBuilder` builds the canvas, the undo toast and the gate prompt; `HudBuilder` the coin counter and the order cards.
+- `ItemPrefabBuilder` and `CatPrefabBuilder` build the pooled prefabs.
 - Greybox colours, meshes and primitives live in `GreyboxPalette`, `GreyboxMeshes` and `GreyboxPrimitives`.
 - `SerializedFields` sets private serialized fields the way the inspector would, so runtime classes need no editor-only setters.
 - `SceneWiringTests` fails if any project component in the scene or the item prefab has an unassigned reference.
@@ -92,6 +105,9 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
   - Use the `Feel` primitives. Every number goes in `FeelConfig`, grouped by actor (`ItemFeel`, `StationFeel`, `SellBinFeel`, `UiFeel`).
   - Wake the component when the effect starts and let it disable itself once settled, like `StationView` does.
 - **New dish or ingredient name.** Edit `DishCatalogue` (presentation only). Its `Validate` runs at start-up and in `DishCatalogueDataTests`, against the rules.
+- **Moving a table, the entrance or an obstacle.** Edit the floor plan in `RulesSettings` (cells of 0.5 m) and rebuild the scene. Validation rejects a seat that can't be reached.
+  - Obstacles are authored to cover the board, stations and sell bin. If those move in the scene, update the obstacles too.
+  - At the default zoom, the 25° yaw pushes the back-left of the room off screen, so the dining area stays to the right.
 - **Code that runs every frame or on every finger move.** Add a case with `NoAllocation.Assert`, which warms the code up once and then fails on any GC allocation.
 - **Camera changes.**
   - The framing is fixed: 3/4 view, pitch 45°, yaw 25°, size 5.75 (spec §10).
@@ -115,7 +131,7 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 ## Verifying and shipping a milestone
 
 - **The batch commands are in `CLAUDE.md`:** tests, scene rebuild, framing capture, development APK.
-  - The framing capture also renders a board full of sample dishes (`full_board.png`), to check that levels stay readable.
+  - The framing capture also renders a board full of sample dishes and a seated customer at every table (`full_board.png`), to check that levels and orders stay readable.
   - On the device, the debug HUD shows the worst GC bytes per frame: it must stay at 0 while dragging and merging.
   - The Unity Editor must be closed for this project while they run.
   - Logs go to `Logs/`, the APK to `Builds/Android/`.

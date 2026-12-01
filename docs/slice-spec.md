@@ -130,7 +130,7 @@ Levels 9–15 exist in data and show as silhouettes in the station panel, but th
   The result is clamped to [2, highest level reachable without buying a new gate].
 - **Serving:** the order card at the top of the screen shows a **Serve** button when a matching item is on the board, and matching items get a badge on the board. On Serve, the item flies to the cat; the cat eats, pays and leaves.
 - **Cozy rules:** no patience timer and no failure. Tapping a customer lets you skip their order with no penalty.
-- The first order is scripted for the tutorial.
+- The first order is scripted for the tutorial: a Sashimi Trio (Sushi level 2), the first merge the player makes.
 
 **Values**
 

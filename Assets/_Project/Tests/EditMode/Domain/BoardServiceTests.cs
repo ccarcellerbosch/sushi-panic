@@ -323,5 +323,35 @@ namespace SushiPanic.Tests.EditMode.Domain
         private static void IgnoreMerge(int from, int into, Item result)
         {
         }
+
+        [Test]
+        public void TakeForOrder_RemovesTheItem_AndSaysWhereItGoes()
+        {
+            var served = new List<(int, Item, int)>();
+            _game.Board.OnItemServed += (cell, item, table) => served.Add((cell, item, table));
+            _game.Place(4, Sushi, 2);
+
+            Assert.That(_game.Board.TakeForOrder(4, table: 1), Is.EqualTo(new Item(Sushi, 2)));
+            Assert.That(_game.Grid.TryGetItem(4, out _), Is.False);
+            Assert.That(served, Is.EqualTo(new[] { (4, new Item(Sushi, 2), 1) }));
+        }
+
+        [Test]
+        public void TakeForOrder_FromAnEmptyCell_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => _game.Board.TakeForOrder(4, table: 0));
+        }
+
+        [Test]
+        public void BestDiscoveredLevel_IsTheHighestLevelSeenInTheChain()
+        {
+            Assert.That(_game.Board.BestDiscoveredLevel(Sushi), Is.Zero);
+
+            _game.Board.TrySpawn(new Item(Sushi, 3), SpecCatalogue.SushiOutput, out _);
+            _game.Board.TrySpawn(new Item(Sushi, 1), SpecCatalogue.SushiOutput, out _);
+
+            Assert.That(_game.Board.BestDiscoveredLevel(Sushi), Is.EqualTo(3));
+            Assert.That(_game.Board.BestDiscoveredLevel(Noodle), Is.Zero);
+        }
     }
 }

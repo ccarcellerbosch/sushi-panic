@@ -75,5 +75,16 @@ namespace SushiPanic.Tests.EditMode.Domain
 
             Assert.That(EconomyRules.NewDishBonus(3), Is.EqualTo(20));
         }
+
+        [Test]
+        public void OrderReward_FollowsTheSpecTable_AndBeatsSelling()
+        {
+            int[] rewards = { 8, 17, 35, 74, 156, 327, 686, 1441 };
+            for (int level = 1; level <= rewards.Length; level++)
+            {
+                Assert.That(EconomyRules.OrderReward(level), Is.EqualTo(rewards[level - 1]), $"L{level}");
+                Assert.That(EconomyRules.OrderReward(level), Is.GreaterThan(EconomyRules.SellValue(level)), $"L{level}");
+            }
+        }
     }
 }

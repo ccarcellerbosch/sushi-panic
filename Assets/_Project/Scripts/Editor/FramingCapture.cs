@@ -1,11 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using SushiPanic.Domain.Board;
+using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Floor;
+using SushiPanic.Domain.Orders;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
+using SushiPanic.Game.Dining;
 using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
 using SushiPanic.Game.Platform;
+using SushiPanic.Game.Rules;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -16,8 +22,8 @@ namespace SushiPanic.Editor
 {
     /// <summary>
     /// Renders the camera at the Xiaomi 13T Pro's portrait resolution (default zoom, fully zoomed out, and a full
-    /// board of sample dishes) and logs the board cell size in millimetres on that screen, so visual changes can be
-    /// checked without a device.
+    /// board of sample dishes with a customer at every table) and logs the board cell size in millimetres on that
+    /// screen, so visual changes can be checked without a device.
     /// Menu: Sushi Panic/Debug/Capture Framing. Batchmode: -executeMethod SushiPanic.Editor.FramingCapture.CaptureBatch
     /// </summary>
     public static class FramingCapture
@@ -56,6 +62,7 @@ namespace SushiPanic.Editor
 
                 rig.Initialize(camera, board.Center);
                 PlaceSampleDishes(board, camera);
+                PlaceSampleCustomers(camera);
                 CaptureView(camera, board, target, "full_board");
             }
             finally
@@ -96,6 +103,34 @@ namespace SushiPanic.Editor
                 view.Show(item, dishes.Mesh(item.Chain), dishes.Material(item));
                 view.AssignCell(cell, board.GetCellCenter(cell));
                 view.PlaceAtHome();
+            }
+        }
+
+        // A seated customer at every table, each showing an order: one dish, then two.
+        private static void PlaceSampleCustomers(Camera camera)
+        {
+            var floor = Object.FindFirstObjectByType<DiningFloor>();
+            var prefab = AssetDatabase.LoadAssetAtPath<CustomerView>(CatPrefabBuilder.PrefabPath);
+            var dishes = AssetDatabase.LoadAssetAtPath<DishCatalogue>(GameplayBuilder.DishCataloguePath);
+            GameCatalogue rules = AssetDatabase.LoadAssetAtPath<RulesSettings>(MainSceneBuilder.RulesSettingsPath).ToCatalogue();
+            var palette = new GreyboxPalette();
+            var seat = new List<Vector3>(1);
+
+            for (int table = 0; table < rules.Floor.Tables.Count; table++)
+            {
+                TableDefinition definition = rules.Floor.Tables[table];
+                Vector3 toTable = floor.AreaCenter(definition.Footprint) - floor.CellCenter(definition.Seat);
+                Order order = table % 2 == 0
+                    ? new Order(new Item(0, 2), 17)
+                    : new Order(new Item(1, 3), new Item(0, 4), 131);
+
+                seat.Clear();
+                seat.Add(floor.CellCenter(definition.Seat) + Vector3.up * DiningBuilder.StoolHeight);
+                CustomerView customer = Object.Instantiate(prefab);
+                customer.Setup(new CatFeel(), maxWaypoints: 1, camera.transform.rotation, onDoneEating: null, onGone: null);
+                customer.Arrive(table, palette.Furs[table % palette.Furs.Length], order, dishes, seat,
+                    Mathf.Atan2(toTable.x, toTable.z) * Mathf.Rad2Deg);
+                customer.GetComponentInChildren<OrderBubble>(includeInactive: true).Show(order, dishes);
             }
         }
 

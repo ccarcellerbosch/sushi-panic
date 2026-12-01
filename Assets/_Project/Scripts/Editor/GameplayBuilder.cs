@@ -2,6 +2,7 @@ using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
 using SushiPanic.Game;
 using SushiPanic.Game.Board;
+using SushiPanic.Game.Dining;
 using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
 using SushiPanic.Game.Stations;
@@ -80,8 +81,6 @@ namespace SushiPanic.Editor
                 SerializedFields.Set(view, "_feel", feel);
                 SerializedFields.Set(view, "_camera", camera);
             }
-
-            new GameObject("Station Ticker").AddComponent<StationTicker>();
         }
 
         public static SellBinView CreateSellBin(GreyboxPalette palette, FeelConfig feel)
@@ -115,15 +114,16 @@ namespace SushiPanic.Editor
             return dishes;
         }
 
-        public static void CreateBoardView(BoardGrid board, SellBinView sellBin, GatePromptView gatePrompt,
-            DishCatalogue dishes, FeelConfig feel, Camera camera)
+        public static void CreateBoardView(BoardGrid board, SellBinView sellBin, GatePromptView gatePrompt, DiningView dining,
+            DishCatalogue dishes, FeelConfig feel, Camera camera, GreyboxPalette palette)
         {
-            ItemView itemPrefab = ItemPrefabBuilder.Build(dishes.Mesh(0), dishes.Material(new Item(0, 1)));
+            ItemView itemPrefab = ItemPrefabBuilder.Build(dishes.Mesh(0), dishes.Material(new Item(0, 1)), palette.WantedBadge);
 
             var view = new GameObject("Board View").AddComponent<BoardView>();
             SerializedFields.Set(view, "_grid", board);
             SerializedFields.Set(view, "_sellBin", sellBin);
             SerializedFields.Set(view, "_gatePrompt", gatePrompt);
+            SerializedFields.Set(view, "_dining", dining);
             SerializedFields.Set(view, "_itemPrefab", itemPrefab);
             SerializedFields.Set(view, "_dishes", dishes);
             SerializedFields.Set(view, "_feel", feel);

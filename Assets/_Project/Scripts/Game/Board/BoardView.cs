@@ -1,7 +1,9 @@
 using System;
 using SushiPanic.Domain.Board;
+using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Services;
 using SushiPanic.Feel;
+using SushiPanic.Game.Dining;
 using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
 using SushiPanic.Game.UI;
@@ -11,7 +13,8 @@ namespace SushiPanic.Game.Board
 {
     /// <summary>
     /// Mirrors the domain board in 3D (spec §4): one pooled <see cref="ItemView"/> per occupied cell, animated from
-    /// the <see cref="IBoardService"/> events. The domain decides; this only shows what it decided.
+    /// the <see cref="IBoardService"/> events. The domain decides; this only shows what it decided, including which
+    /// items a customer is waiting for.
     /// </summary>
     public sealed class BoardView : MonoBehaviour
     {
@@ -21,6 +24,8 @@ namespace SushiPanic.Game.Board
         [SerializeField] private BoardGrid _grid;
         [SerializeField] private SellBinView _sellBin;
         [SerializeField] private GatePromptView _gatePrompt;
+        [Tooltip("Served dishes fly to its customers.")]
+        [SerializeField] private DiningView _dining;
         [SerializeField] private ItemView _itemPrefab;
         [SerializeField] private DishCatalogue _dishes;
         [SerializeField] private FeelConfig _feel;
@@ -28,6 +33,7 @@ namespace SushiPanic.Game.Board
         [SerializeField] private Camera _camera;
 
         private readonly LazyService<IBoardService> _board = new LazyService<IBoardService>();
+        private readonly LazyService<IOrderService> _orders = new LazyService<IOrderService>();
 
         private ItemView[] _views;
         private Pool<ItemView> _pool;
@@ -64,24 +70,37 @@ namespace SushiPanic.Game.Board
             board.OnItemsSwapped += HandleItemsSwapped;
             board.OnItemSold += HandleItemSold;
             board.OnSaleUndone += HandleSaleUndone;
+            board.OnItemServed += HandleItemServed;
+
+            IOrderService orders = _orders.Value;
+            orders.OnCustomerArrived += HandleCustomerArrived;
+            orders.OnOrderServed += HandleOrderServed;
+            orders.OnOrderSkipped += HandleOrderSkipped;
 
             ShowBoard(board.Board);
         }
 
         private void OnDestroy()
         {
-            if (!_board.IsResolved)
+            if (_board.IsResolved)
             {
-                return;
+                IBoardService board = _board.Value;
+                board.OnItemSpawned -= HandleItemSpawned;
+                board.OnItemMoved -= HandleItemMoved;
+                board.OnItemsMerged -= HandleItemsMerged;
+                board.OnItemsSwapped -= HandleItemsSwapped;
+                board.OnItemSold -= HandleItemSold;
+                board.OnSaleUndone -= HandleSaleUndone;
+                board.OnItemServed -= HandleItemServed;
             }
 
-            IBoardService board = _board.Value;
-            board.OnItemSpawned -= HandleItemSpawned;
-            board.OnItemMoved -= HandleItemMoved;
-            board.OnItemsMerged -= HandleItemsMerged;
-            board.OnItemsSwapped -= HandleItemsSwapped;
-            board.OnItemSold -= HandleItemSold;
-            board.OnSaleUndone -= HandleSaleUndone;
+            if (_orders.IsResolved)
+            {
+                IOrderService orders = _orders.Value;
+                orders.OnCustomerArrived -= HandleCustomerArrived;
+                orders.OnOrderServed -= HandleOrderServed;
+                orders.OnOrderSkipped -= HandleOrderSkipped;
+            }
         }
 
         private void ShowBoard(IReadOnlyMergeBoard board)
@@ -140,6 +159,32 @@ namespace SushiPanic.Game.Board
 
         private void HandleSaleUndone(int cell, Item item) => TakeView(cell, item).ArcHome(_sellBin.Mouth, Feel.SpawnArc);
 
+        private void HandleItemServed(int cell, Item item, int table)
+        {
+            ItemView view = ViewAt(cell);
+            _views[cell] = null;
+            view.Retire(_dining.ServeTarget(table), Feel.ServeArc);
+        }
+
+        private void HandleCustomerArrived(int table, Order order) => RefreshWanted();
+
+        private void HandleOrderServed(int table, Order order, int coins) => RefreshWanted();
+
+        private void HandleOrderSkipped(int table) => RefreshWanted();
+
+        // Badges follow both the orders and the dishes: new items appear and merges change what an item is.
+        private void RefreshWanted()
+        {
+            IOrderService orders = _orders.Value;
+            foreach (ItemView view in _views)
+            {
+                if (view != null)
+                {
+                    view.SetWanted(orders.IsWanted(view.Item));
+                }
+            }
+        }
+
         private ItemView TakeView(int cell, Item item)
         {
             ItemView view = _pool.Get();
@@ -148,13 +193,18 @@ namespace SushiPanic.Game.Board
             return view;
         }
 
+        private void Show(ItemView view, Item item)
+        {
+            view.Show(item, _dishes.Mesh(item.Chain), _dishes.Material(item));
+            view.SetWanted(_orders.Value.IsWanted(item));
+        }
+
         private void Put(int cell, ItemView view)
         {
             _views[cell] = view;
             view.AssignCell(cell, _grid.GetCellCenter(cell));
         }
 
-        private void Show(ItemView view, Item item) => view.Show(item, _dishes.Mesh(item.Chain), _dishes.Material(item));
 
         private ItemView ViewAt(int cell)
         {

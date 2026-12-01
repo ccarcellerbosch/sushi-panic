@@ -2,10 +2,12 @@ using System;
 using System.Linq;
 using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Floor;
+using SushiPanic.Domain.Orders;
 
 namespace SushiPanic.Tests.EditMode.Domain
 {
-    /// <summary>The numbers of the slice spec (§4–§6), built in code so the rules tests don't depend on an asset.</summary>
+    /// <summary>The numbers of the slice spec (§4–§9), built in code so the rules tests don't depend on an asset.</summary>
     internal static class SpecCatalogue
     {
         public const int Sushi = 0;
@@ -15,8 +17,12 @@ namespace SushiPanic.Tests.EditMode.Domain
         public const int LevelCount = 15;
 
         public static readonly BoardPoint SushiOutput = new BoardPoint(1f, 6f);
+        public static readonly FloorCell Entrance = new FloorCell(13, 12);
+        public static readonly TimeSpan ArrivalDelay = TimeSpan.FromSeconds(4);
 
-        public static GameCatalogue Create() => new GameCatalogue(
+        /// <param name="floor">Replaces the spec floor, e.g. with a single table.</param>
+        /// <param name="orders">Replaces the spec order numbers.</param>
+        public static GameCatalogue Create(FloorPlan floor = null, OrderTable orders = null) => new GameCatalogue(
             6,
             6,
             new[]
@@ -30,7 +36,9 @@ namespace SushiPanic.Tests.EditMode.Domain
                 new StationDefinition("noodle", Noodle, 150, new BoardPoint(4f, 6f)),
             },
             SpawnTable(),
-            Upgrades());
+            Upgrades(),
+            floor ?? Floor(),
+            orders ?? Orders());
 
         public static SpawnTable SpawnTable() => new SpawnTable(new[]
         {
@@ -49,6 +57,27 @@ namespace SushiPanic.Tests.EditMode.Domain
             new[] { 30, 70, 160, 360 },
             new[] { 60, 140, 320, 700 },
             new[] { 100, 250, 600, 1400 });
+
+        public static FloorPlan Floor() => new FloorPlan(
+            14,
+            19,
+            Entrance,
+            new[] { new FloorRect(3, 0, 8, 9), new FloorRect(4, 8, 6, 4), new FloorRect(11, 6, 2, 2) },
+            new[]
+            {
+                new TableDefinition(new FloorRect(6, 14, 3, 2), new FloorCell(7, 13)),
+                new TableDefinition(new FloorRect(10, 14, 3, 2), new FloorCell(11, 13)),
+            });
+
+        /// <summary>The spec floor with only its first table, so order tests see one customer at a time.</summary>
+        public static FloorPlan OneTableFloor()
+        {
+            FloorPlan spec = Floor();
+            return new FloorPlan(spec.Columns, spec.Rows, spec.Entrance, spec.Obstacles, new[] { spec.Tables[0] });
+        }
+
+        public static OrderTable Orders(int ordersBeforePairs = 5) => new OrderTable(
+            ArrivalDelay, new[] { 40, 45, 15 }, 2, ordersBeforePairs, 25, 120, new Item(Sushi, 2));
 
         public static ChainDefinition Chain(string id, params string[] ingredients)
         {

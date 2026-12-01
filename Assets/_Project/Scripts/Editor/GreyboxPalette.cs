@@ -32,6 +32,19 @@ namespace SushiPanic.Editor
         public readonly Material TableWood = Get("TableWood", new Color32(138, 75, 46, 255));
         public readonly Material Cushion = Get("Cushion", new Color32(232, 178, 58, 255));
         public readonly Material SellBin = Get("SellBin", new Color32(107, 122, 85, 255));
+        public readonly Material CatEyes = Get("CatEyes", new Color32(40, 30, 36, 255));
+        public readonly Material Bubble = Get("Bubble", new Color32(255, 250, 238, 255));
+        public readonly Material WantedBadge = Get("WantedBadge", new Color32(255, 196, 40, 255));
+
+        /// <summary>Customer fur colours (spec §11): black, ginger, white, calico and grey.</summary>
+        public readonly Material[] Furs =
+        {
+            Get("FurBlack", new Color32(52, 50, 58, 255)),
+            Get("FurGinger", new Color32(232, 140, 62, 255)),
+            Get("FurWhite", new Color32(246, 242, 234, 255)),
+            Get("FurCalico", new Color32(226, 190, 140, 255)),
+            Get("FurGrey", new Color32(150, 150, 162, 255)),
+        };
 
         /// <summary>
         /// One colour per dish level, walking round the colour wheel so neighbouring levels never look alike.

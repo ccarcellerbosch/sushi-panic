@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Orders;
 
 namespace SushiPanic.Tests.EditMode.Domain
 {
@@ -53,8 +54,32 @@ namespace SushiPanic.Tests.EditMode.Domain
             Assert.That(Catalogue(upgrades: upgrades).Validate(), Has.Some.Contains("Speed upgrades need one cost per level"));
         }
 
+        [Test]
+        public void AFirstOrderBehindAGate_IsReported()
+        {
+            OrderTable orders = new OrderTable(SpecCatalogue.ArrivalDelay, new[] { 40, 45, 15 }, 2, 5, 25, 120, new Item(SpecCatalogue.Sushi, 3));
+
+            Assert.That(Catalogue(orders: orders).Validate(), Has.Some.Contains("first order asks for a dish behind a gate"));
+        }
+
+        [Test]
+        public void AGateAtTheLowestOrderLevel_IsReported()
+        {
+            OrderTable orders = new OrderTable(SpecCatalogue.ArrivalDelay, new[] { 40, 45, 15 }, 3, 5, 25, 120, new Item(SpecCatalogue.Sushi, 3));
+
+            Assert.That(Catalogue(orders: orders).Validate(), Has.Some.Contains("first gate at or below the lowest order level"));
+        }
+
+        [Test]
+        public void OrderLevelChancesThatDontAddUpTo100_AreReported()
+        {
+            OrderTable orders = new OrderTable(SpecCatalogue.ArrivalDelay, new[] { 40, 45, 10 }, 2, 5, 25, 120, new Item(SpecCatalogue.Sushi, 2));
+
+            Assert.That(Catalogue(orders: orders).Validate(), Has.Some.Contains("add up to 100"));
+        }
+
         private static GameCatalogue Catalogue(
-            ChainDefinition[] chains = null, StationDefinition[] stations = null, UpgradeTable upgrades = null)
+            ChainDefinition[] chains = null, StationDefinition[] stations = null, UpgradeTable upgrades = null, OrderTable orders = null)
         {
             GameCatalogue spec = SpecCatalogue.Create();
             return new GameCatalogue(
@@ -63,7 +88,9 @@ namespace SushiPanic.Tests.EditMode.Domain
                 chains ?? spec.Chains.ToArray(),
                 stations ?? new[] { new StationDefinition("sushi", 0, 0, new BoardPoint(1f, 6f)) },
                 spec.SpawnTable,
-                upgrades ?? spec.Upgrades);
+                upgrades ?? spec.Upgrades,
+                spec.Floor,
+                orders ?? spec.Orders);
         }
     }
 }
