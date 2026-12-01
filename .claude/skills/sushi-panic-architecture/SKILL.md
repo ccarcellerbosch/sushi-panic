@@ -47,13 +47,16 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 
 ## From a customer to coins
 
-1. **`RulesTicker` calls `IOrderService.Tick()`.** An empty table gets a customer once its arrival time has passed. The first order is scripted, and the rest roll around the best dish discovered (spec §7).
-2. **`DiningView` seats a pooled `CustomerView`.** It asks `IFloorService` for an A* path from the entrance to the seat, on the floor grid of the rules (spec §9). `CatMotion` walks it with hops.
-3. **`OrderCardsView` shows a card per table.** Its Serve button appears when `IOrderService.CanServe` says the board holds the dishes, and `BoardView` badges the wanted items.
-4. **Serve calls `IOrderService.Serve`.** It takes the dishes off the board (`IBoardService.TakeForOrder`, lowest cells first) and pays.
-   - `BoardView` flies each dish to `DiningView.ServeTarget(table)`.
-   - The cat eats and cheers, then walks out. `CoinCounterView` rolls the balance up.
-5. **A tap on a customer skips the order,** with no penalty.
+1. **`RulesTicker` calls `IOrderService.Tick()`.** An empty table gets customers once its arrival time has passed, and a VIP whose time ran out leaves (`OnCustomerLeft`). The first order is scripted, and the rest roll around the best dish discovered (spec §7).
+2. **`DiningView` seats one pooled `CustomerView` per dish.** Dish `n` takes seat `n` of the table. It asks `IFloorService` for an A* path from the entrance to the seat, on the floor grid of the rules (spec §9). `CatMotion` walks it with hops, the second cat a moment after the first.
+3. **The table's `OrderBubble` shows the order** once the whole group sits (`CustomerView` reports `onSeated`). The order belongs to the table; the cats only eat.
+   - On every board or order change, `DiningView` asks `IOrderService.IsDishReady` (a tick per dish) and `CanServe` (the bubble's ready colour).
+   - `BoardView` badges the wanted items.
+4. **Tapping the bubble calls `IOrderService.Serve`.** It takes the dishes off the board (`IBoardService.TakeForOrder`, lowest cells first) and pays.
+   - `MissingItems` shows the `MessageToastView`.
+   - Each dish carries a `ServeDestination` (table and dish), so `BoardView` flies it to the right cat through `DiningView.ServeTarget`.
+   - The cats eat and cheer, then walk out. `CoinCounterView` rolls the balance up.
+5. **Tapping a cat does nothing.** Only VIPs ever leave unserved, when the bar in their table's bubble runs out.
 
 ## Bootstrap and services
 
@@ -74,8 +77,8 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 
 `MainSceneBuilder` generates `Scenes/Main.unity`: change the builder and rebuild, and never edit the scene by hand.
 - `GameplayBuilder` builds the board, stations and sell bin from the rules, and wires the views. `DiningBuilder` builds the floor grid, tables and stools from the floor plan.
-- `UiBuilder` builds the canvas, the undo toast and the gate prompt; `HudBuilder` the coin counter and the order cards.
-- `ItemPrefabBuilder` and `CatPrefabBuilder` build the pooled prefabs.
+- `UiBuilder` builds the canvas, the undo and message toasts and the gate prompt; `HudBuilder` the coin counter.
+- `ItemPrefabBuilder` and `CatPrefabBuilder` build the pooled prefabs; `OrderBubbleBuilder` builds the bubble on each table.
 - Greybox colours, meshes and primitives live in `GreyboxPalette`, `GreyboxMeshes` and `GreyboxPrimitives`.
 - `SerializedFields` sets private serialized fields the way the inspector would, so runtime classes need no editor-only setters.
 - `SceneWiringTests` fails if any project component in the scene or the item prefab has an unassigned reference.
@@ -130,10 +133,10 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 
 ## Verifying and shipping a milestone
 
-- **The batch commands are in `CLAUDE.md`:** tests, scene rebuild, framing capture, development APK.
+- **The commands are in `CLAUDE.md`:** tests, scene rebuild, framing capture, development APK.
   - The framing capture also renders a board full of sample dishes and a seated customer at every table (`full_board.png`), to check that levels and orders stay readable.
   - On the device, the debug HUD shows the worst GC bytes per frame: it must stay at 0 while dragging and merging.
-  - The Unity Editor must be closed for this project while they run.
+  - They run in the Unity Editor the user keeps open, through the Unity CLI. Never ask the user to close it; the batch versions are only for when no Editor has the project open.
   - Logs go to `Logs/`, the APK to `Builds/Android/`.
 - **Each milestone (spec §16) has its own branch,** `m<N>-<topic>`, and one PR to `main`.
   - The PR lists the evidence and a device checklist.

@@ -5,37 +5,44 @@ using SushiPanic.Domain.Services;
 namespace SushiPanic.Domain.Orders
 {
     /// <summary>
-    /// Customers and their orders (spec §7): one customer per table, a new one shortly after a table empties, no
-    /// patience timer and no failure. Tables are identified by their index in the floor plan.
+    /// Customers and their orders (spec §7): one group per table, one customer per dish, a new group shortly after a
+    /// table empties. Nobody but a VIP runs out of patience, and nothing is ever lost. Tables are identified by their
+    /// index in the floor plan.
     /// </summary>
     public interface IOrderService : IService
     {
-        /// <summary>A customer took a table and placed an order. Args: table, order.</summary>
+        /// <summary>Customers took a table and placed an order. Args: table, order.</summary>
         event Action<int, Order> OnCustomerArrived;
 
-        /// <summary>The order was served and paid; the customer leaves. Args: table, order, coins paid.</summary>
+        /// <summary>The order was served and paid; the customers leave. Args: table, order, coins paid.</summary>
         event Action<int, Order, int> OnOrderServed;
 
-        /// <summary>The player skipped the order; the customer leaves without paying. Args: table.</summary>
-        event Action<int> OnOrderSkipped;
+        /// <summary>A VIP ran out of patience and left without paying. Args: table.</summary>
+        event Action<int> OnCustomerLeft;
 
         int TableCount { get; }
 
         bool TryGetOrder(int table, out Order order);
 
-        /// <summary>True when the table has a customer and the board holds every item of their order.</summary>
+        /// <summary>True when the table has customers and the board holds every dish of their order.</summary>
         bool CanServe(int table);
+
+        /// <summary>
+        /// True when the board holds this dish of the table's order. Dishes claim board items in order, so an order of
+        /// the same dish twice needs two of them.
+        /// </summary>
+        bool IsDishReady(int table, int dish);
 
         /// <summary>True when some customer is waiting for this item, for the badges on the board.</summary>
         bool IsWanted(Item item);
 
-        /// <summary>Takes the order's items off the board (lowest cells first) and pays the reward.</summary>
+        /// <summary>Time a VIP at this table still waits. False when nobody sits there or they aren't a VIP.</summary>
+        bool TryGetTimeLeft(int table, out TimeSpan timeLeft);
+
+        /// <summary>Takes the order's dishes off the board (lowest cells first) and pays the reward.</summary>
         ServeOutcome Serve(int table);
 
-        /// <summary>Sends the customer away with no penalty. False when nobody sits at the table.</summary>
-        bool Skip(int table);
-
-        /// <summary>Seats the customers whose time has come. Cheap enough to call every frame.</summary>
+        /// <summary>Seats the customers whose time has come and lets out-of-time VIPs go. Cheap enough for every frame.</summary>
         void Tick();
     }
 }

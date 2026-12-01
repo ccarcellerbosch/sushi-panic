@@ -27,6 +27,7 @@ namespace SushiPanic.Game.Dining
         private float _targetYaw;
         private float _finalYaw;
         private float _walked;
+        private float _startDelay;
         private float _time;
         private Tween _action;
 
@@ -101,8 +102,11 @@ namespace SushiPanic.Game.Dining
             _waypointCount = 0;
         }
 
-        /// <summary>Walks through the points in order, then turns to <paramref name="finalYaw"/>.</summary>
-        public void WalkAlong(List<Vector3> points, float finalYaw)
+        /// <summary>
+        /// Waits <paramref name="startDelaySeconds"/> at the first point, walks through the rest in order, then turns
+        /// to <paramref name="finalYaw"/>.
+        /// </summary>
+        public void WalkAlong(List<Vector3> points, float finalYaw, float startDelaySeconds = 0f)
         {
             if (points.Count > _waypoints.Length)
             {
@@ -118,6 +122,7 @@ namespace SushiPanic.Game.Dining
             _nextWaypoint = 0;
             _finalYaw = finalYaw;
             _walked = 0f;
+            _startDelay = startDelaySeconds;
             _mode = _waypointCount > 0 ? Mode.Walking : Mode.Idle;
         }
 
@@ -171,6 +176,12 @@ namespace SushiPanic.Game.Dining
 
         private void StepWalk(float deltaTime)
         {
+            if (_startDelay > 0f)
+            {
+                _startDelay -= deltaTime;
+                return;
+            }
+
             float remaining = _feel.WalkSpeedMetresPerSecond * deltaTime;
             while (remaining > 0f && _nextWaypoint < _waypointCount)
             {

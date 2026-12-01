@@ -1,39 +1,32 @@
 using System;
 using System.Collections.Generic;
 using SushiPanic.Domain.Orders;
-using SushiPanic.Domain.Services;
-using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
-using SushiPanic.Game.Interaction;
 using UnityEngine;
 
 namespace SushiPanic.Game.Dining
 {
     /// <summary>
-    /// One customer cat, pooled by <see cref="DiningView"/>: it walks in, shows its order, eats what it is served and
-    /// walks out. A tap skips its order (spec §7). It decides nothing about the order; the motion lives in
-    /// <see cref="CatMotion"/>.
+    /// One customer cat, pooled by <see cref="DiningView"/>: it walks in, sits down, eats the dish it is served and
+    /// walks out. The order belongs to its table and shows on the table's <see cref="OrderBubble"/>. It decides
+    /// nothing; the motion lives in <see cref="CatMotion"/>.
     /// </summary>
-    public sealed class CustomerView : MonoBehaviour, ITappable
+    public sealed class CustomerView : MonoBehaviour
     {
         private const int NoTable = -1;
 
         [Tooltip("Body, head, ears and tail: every part that takes the fur colour.")]
         [SerializeField] private Renderer[] _fur;
-        [SerializeField] private OrderBubble _bubble;
-        [SerializeField] private Collider _collider;
+        [Tooltip("Only VIPs wear them.")]
+        [SerializeField] private GameObject _sunglasses;
         [Tooltip("Height of the mouth above the feet: served dishes fly there.")]
         [SerializeField, Min(0f)] private float _mouthHeightMetres = 0.42f;
 
-        private readonly LazyService<IOrderService> _orders = new LazyService<IOrderService>();
-
         private CatMotion _motion;
-        private Quaternion _bubbleRotation;
+        private Action<CustomerView> _onSeated;
         private Action<CustomerView> _onDoneEating;
         private Action<CustomerView> _onGone;
         private Phase _phase;
-        private Order _order;
-        private DishCatalogue _dishes;
         private float _dishArrivesInSeconds;
 
         private enum Phase
@@ -45,20 +38,25 @@ namespace SushiPanic.Game.Dining
             Leaving,
         }
 
-        /// <summary>The table whose order this cat holds, or -1 once it has been served or skipped.</summary>
+        /// <summary>The table whose order this cat is part of, or -1 once it has been served or has left.</summary>
         public int Table { get; private set; } = NoTable;
 
         /// <summary>The table the cat sat at, kept after it leaves so its way out can be found.</summary>
         public int LastTable { get; private set; } = NoTable;
 
+        /// <summary>Which seat of the table the cat took.</summary>
+        public int Seat { get; private set; }
+
+        public bool IsSeated => _phase == Phase.Seated;
+
         public Vector3 Mouth => transform.position + Vector3.up * _mouthHeightMetres;
 
         /// <summary>Called once, when the pool creates the cat.</summary>
-        public void Setup(CatFeel feel, int maxWaypoints, Quaternion bubbleRotation, Action<CustomerView> onDoneEating,
+        public void Setup(CatFeel feel, int maxWaypoints, Action<CustomerView> onSeated, Action<CustomerView> onDoneEating,
             Action<CustomerView> onGone)
         {
             _motion = new CatMotion(feel, maxWaypoints);
-            _bubbleRotation = bubbleRotation;
+            _onSeated = onSeated;
             _onDoneEating = onDoneEating;
             _onGone = onGone;
         }
@@ -68,21 +66,19 @@ namespace SushiPanic.Game.Dining
 
         public void Deactivate() => gameObject.SetActive(false);
 
-        public void Arrive(int table, Material fur, Order order, DishCatalogue dishes, List<Vector3> path, float seatYaw)
+        public void Arrive(int table, int seat, bool isVip, Material fur, List<Vector3> path, float seatYaw, float startDelaySeconds)
         {
             Table = table;
             LastTable = table;
-            _order = order;
-            _dishes = dishes;
+            Seat = seat;
             foreach (Renderer part in _fur)
             {
                 part.sharedMaterial = fur;
             }
 
-            _bubble.Hide();
-            _collider.enabled = true;
+            _sunglasses.SetActive(isVip);
             _motion.Place(path[0], seatYaw);
-            _motion.WalkAlong(path, seatYaw);
+            _motion.WalkAlong(path, seatYaw, startDelaySeconds);
             _phase = Phase.Arriving;
             Apply();
         }
@@ -91,7 +87,6 @@ namespace SushiPanic.Game.Dining
         public void ServeDish(float dishArrivesInSeconds)
         {
             Table = NoTable;
-            _bubble.Hide();
             _dishArrivesInSeconds = dishArrivesInSeconds;
             _phase = Phase.WaitingForDish;
         }
@@ -99,18 +94,8 @@ namespace SushiPanic.Game.Dining
         public void Leave(List<Vector3> path, float finalYaw)
         {
             Table = NoTable;
-            _bubble.Hide();
-            _collider.enabled = false;
             _motion.WalkAlong(path, finalYaw);
             _phase = Phase.Leaving;
-        }
-
-        public void OnTapped()
-        {
-            if (Table != NoTable)
-            {
-                _orders.Value.Skip(Table);
-            }
         }
 
         private void Update()
@@ -122,7 +107,7 @@ namespace SushiPanic.Game.Dining
             {
                 case Phase.Arriving when !_motion.IsWalking:
                     _phase = Phase.Seated;
-                    _bubble.Show(_order, _dishes);
+                    _onSeated(this);
                     break;
 
                 case Phase.WaitingForDish:
@@ -151,9 +136,6 @@ namespace SushiPanic.Game.Dining
         {
             transform.SetPositionAndRotation(_motion.Position, _motion.Rotation);
             transform.localScale = _motion.Scale;
-
-            // The bubble faces the camera whichever way the cat turns.
-            _bubble.transform.rotation = _bubbleRotation;
         }
     }
 }

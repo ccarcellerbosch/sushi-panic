@@ -61,6 +61,20 @@ namespace SushiPanic.Domain.Floor
                 problems.Add("The floor has no tables.");
             }
 
+            for (int table = 0; table < _tables.Length; table++)
+            {
+                IReadOnlyList<FloorCell> seats = _tables[table].Seats;
+                if (seats.Count == 0)
+                {
+                    problems.Add($"Table {table} has no seats.");
+                }
+
+                if (seats.Distinct().Count() != seats.Count)
+                {
+                    problems.Add($"Table {table} has two seats on the same cell.");
+                }
+            }
+
             bool fitsTheFloor = true;
             foreach (FloorRect area in _obstacles.Concat(_tables.Select(table => table.Footprint)))
             {
@@ -91,10 +105,12 @@ namespace SushiPanic.Domain.Floor
             var path = new List<FloorCell>();
             for (int table = 0; table < _tables.Length; table++)
             {
-                FloorCell seat = _tables[table].Seat;
-                if (!finder.TryFindPath(Entrance, seat, path))
+                foreach (FloorCell seat in _tables[table].Seats)
                 {
-                    problems.Add($"The seat of table {table} at {seat} can't be reached from the entrance.");
+                    if (!finder.TryFindPath(Entrance, seat, path))
+                    {
+                        problems.Add($"The seat of table {table} at {seat} can't be reached from the entrance.");
+                    }
                 }
             }
         }

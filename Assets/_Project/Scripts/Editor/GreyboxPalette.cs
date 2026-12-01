@@ -34,7 +34,15 @@ namespace SushiPanic.Editor
         public readonly Material SellBin = Get("SellBin", new Color32(107, 122, 85, 255));
         public readonly Material CatEyes = Get("CatEyes", new Color32(40, 30, 36, 255));
         public readonly Material Bubble = Get("Bubble", new Color32(255, 250, 238, 255));
+        public readonly Material BubbleReady = Get("BubbleReady", new Color32(150, 226, 140, 255));
+        public readonly Material Tick = Get("Tick", new Color32(46, 160, 70, 255));
+        public readonly Material VipTimer = Get("VipTimer", new Color32(255, 190, 30, 255));
+        public readonly Material TimerTrack = Get("TimerTrack", new Color32(70, 60, 70, 255));
+        public readonly Material Sunglasses = Get("Sunglasses", new Color32(20, 20, 26, 255));
         public readonly Material WantedBadge = Get("WantedBadge", new Color32(255, 196, 40, 255));
+
+        /// <summary>VIP fur: always white, so their dark sunglasses show.</summary>
+        public Material FurWhite => Furs[2];
 
         /// <summary>Customer fur colours (spec §11): black, ginger, white, calico and grey.</summary>
         public readonly Material[] Furs =

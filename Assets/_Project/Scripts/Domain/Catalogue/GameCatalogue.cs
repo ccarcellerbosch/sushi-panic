@@ -74,6 +74,16 @@ namespace SushiPanic.Domain.Catalogue
             Orders.Validate(problems);
             ValidateOrdersAgainstChains(problems);
 
+            // An order brings one customer per dish, and each needs a seat.
+            for (int table = 0; table < Floor.Tables.Count; table++)
+            {
+                if (Floor.Tables[table].Seats.Count < Order.MaxDishes)
+                {
+                    problems.Add("Table " + table.ToString(CultureInfo.InvariantCulture) + " needs " +
+                                 Order.MaxDishes.ToString(CultureInfo.InvariantCulture) + " seats, one per dish an order can hold.");
+                }
+            }
+
             return problems;
         }
 

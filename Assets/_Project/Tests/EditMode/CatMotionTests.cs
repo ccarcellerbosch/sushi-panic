@@ -81,6 +81,18 @@ namespace SushiPanic.Tests.EditMode
         }
 
         [Test]
+        public void AStartDelay_KeepsTheCatAtTheFirstPoint_ThenItWalks()
+        {
+            _motion.WalkAlong(_path, finalYaw: 0f, startDelaySeconds: 0.5f);
+
+            StepFor(0.45f);
+            Assert.That(Vector3.Distance(_motion.Position, _path[0]), Is.LessThan(1e-4f));
+
+            StepFor(0.3f);
+            Assert.That(_motion.Position.x, Is.GreaterThan(0.1f));
+        }
+
+        [Test]
         public void ASinglePointPath_ArrivesAtOnce()
         {
             var seat = new List<Vector3> { new Vector3(1f, 0.32f, 1f) };

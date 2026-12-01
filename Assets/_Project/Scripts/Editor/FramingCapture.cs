@@ -106,7 +106,7 @@ namespace SushiPanic.Editor
             }
         }
 
-        // A seated customer at every table, each showing an order: one dish, then two.
+        // Seated customers at every table and their order: a VIP at the first, a pair at the next with one dish ready.
         private static void PlaceSampleCustomers(Camera camera)
         {
             var floor = Object.FindFirstObjectByType<DiningFloor>();
@@ -119,18 +119,33 @@ namespace SushiPanic.Editor
             for (int table = 0; table < rules.Floor.Tables.Count; table++)
             {
                 TableDefinition definition = rules.Floor.Tables[table];
-                Vector3 toTable = floor.AreaCenter(definition.Footprint) - floor.CellCenter(definition.Seat);
-                Order order = table % 2 == 0
-                    ? new Order(new Item(0, 2), 17)
-                    : new Order(new Item(1, 3), new Item(0, 4), 131);
 
-                seat.Clear();
-                seat.Add(floor.CellCenter(definition.Seat) + Vector3.up * DiningBuilder.StoolHeight);
-                CustomerView customer = Object.Instantiate(prefab);
-                customer.Setup(new CatFeel(), maxWaypoints: 1, camera.transform.rotation, onDoneEating: null, onGone: null);
-                customer.Arrive(table, palette.Furs[table % palette.Furs.Length], order, dishes, seat,
-                    Mathf.Atan2(toTable.x, toTable.z) * Mathf.Rad2Deg);
-                customer.GetComponentInChildren<OrderBubble>(includeInactive: true).Show(order, dishes);
+                // A VIP at the first table; a pair at the next, with the first dish ready on the board.
+                Order order = table % 2 == 0
+                    ? Order.Vip(new Item(0, 2), 51, TimeSpan.FromSeconds(45))
+                    : Order.Pair(new Item(1, 3), new Item(0, 4), 131);
+
+                OrderBubble bubble = GameObject.Find($"Dining Area/Table {table}").GetComponentInChildren<OrderBubble>(includeInactive: true);
+                bubble.Setup(table, onTapped: null, camera.transform.rotation);
+                bubble.Show(order, dishes);
+                bubble.SetDishReady(0, isReady: true);
+                bubble.SetTimeLeft(0.6f);
+
+                for (int dish = 0; dish < order.Count; dish++)
+                {
+                    // Like the game: a VIP takes the last seat, facing the player.
+                    int seatIndex = order.IsVip ? definition.Seats.Count - 1 : dish;
+                    Vector3 seatCenter = floor.CellCenter(definition.Seats[seatIndex]);
+                    Vector3 toTable = floor.AreaCenter(definition.Footprint) - seatCenter;
+                    seat.Clear();
+                    seat.Add(seatCenter + Vector3.up * DiningBuilder.StoolHeight);
+
+                    CustomerView customer = Object.Instantiate(prefab);
+                    customer.Setup(new CatFeel(), maxWaypoints: 1, onSeated: null, onDoneEating: null, onGone: null);
+                    Material fur = order.IsVip ? palette.FurWhite : palette.Furs[(table * 2 + dish) % palette.Furs.Length];
+                    customer.Arrive(table, seatIndex, order.IsVip, fur, seat, Mathf.Atan2(toTable.x, toTable.z) * Mathf.Rad2Deg,
+                        startDelaySeconds: 0f);
+                }
             }
         }
 

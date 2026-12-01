@@ -92,15 +92,33 @@ namespace SushiPanic.Editor
             return view;
         }
 
+        /// <summary>A one-line message under the coin counter, such as "Some dishes are missing!".</summary>
+        public static MessageToastView BuildMessageToast(RectTransform parent)
+        {
+            RectTransform root = Rect("Message Toast", parent);
+            Stretch(root);
+
+            RectTransform panel = Card("Panel", root, Ink);
+            Place(panel, new Vector2(0.5f, 1f), new Vector2(0f, -240f), new Vector2(760f, 110f));
+
+            TMP_Text message = Text("Message", panel, 42f, Paper, FontStyles.Bold);
+            Stretch(message.rectTransform);
+
+            var view = root.gameObject.AddComponent<MessageToastView>();
+            SerializedFields.Set(view, "_panel", panel.gameObject);
+            SerializedFields.Set(view, "_message", message);
+            panel.gameObject.SetActive(false);
+            return view;
+        }
+
         public static UndoToastView BuildUndoToast(RectTransform parent)
         {
             RectTransform root = Rect("Undo Toast", parent);
             Stretch(root);
 
-            // Under the HUD and the order cards: the board fills the bottom of the screen, where a toast would hide
-            // the front row.
+            // Under the HUD: the board fills the bottom of the screen, where a toast would hide the front row.
             RectTransform panel = Card("Panel", root, Paper);
-            Place(panel, new Vector2(0.5f, 1f), new Vector2(0f, -480f), new Vector2(720f, 150f));
+            Place(panel, new Vector2(0.5f, 1f), new Vector2(0f, -400f), new Vector2(720f, 150f));
 
             TMP_Text message = Text("Message", panel, 40f, Ink, FontStyles.Bold);
             message.alignment = TextAlignmentOptions.MidlineLeft;

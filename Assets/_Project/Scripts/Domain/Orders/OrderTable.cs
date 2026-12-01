@@ -19,7 +19,8 @@ namespace SushiPanic.Domain.Orders
             int ordersBeforePairs,
             int pairChancePercent,
             int pairRewardPercent,
-            Item firstOrder)
+            Item firstOrder,
+            VipRules vip)
         {
             ArrivalDelay = arrivalDelay;
             _levelOffsetPercents = levelOffsetPercents?.ToArray() ?? throw new ArgumentNullException(nameof(levelOffsetPercents));
@@ -28,24 +29,27 @@ namespace SushiPanic.Domain.Orders
             PairChancePercent = pairChancePercent;
             PairRewardPercent = pairRewardPercent;
             FirstOrder = firstOrder;
+            Vip = vip ?? throw new ArgumentNullException(nameof(vip));
         }
 
-        /// <summary>How long an empty table waits for its next customer.</summary>
+        /// <summary>How long an empty table waits for its next customers.</summary>
         public TimeSpan ArrivalDelay { get; }
 
         /// <summary>Lowest level a generated order asks for.</summary>
         public int MinLevel { get; }
 
-        /// <summary>Completed orders before some orders ask for two items.</summary>
+        /// <summary>Completed orders before some orders ask for two dishes.</summary>
         public int OrdersBeforePairs { get; }
 
         public int PairChancePercent { get; }
 
-        /// <summary>A two-item order pays this percentage of its two rewards added up.</summary>
+        /// <summary>A two-dish order pays this percentage of its two rewards added up.</summary>
         public int PairRewardPercent { get; }
 
         /// <summary>The scripted first order of the tutorial.</summary>
         public Item FirstOrder { get; }
+
+        public VipRules Vip { get; }
 
         /// <summary>How far from the best discovered level an order lands, for a roll in [0, 100).</summary>
         public int LevelOffset(int roll)
@@ -82,7 +86,7 @@ namespace SushiPanic.Domain.Orders
 
             if (OrdersBeforePairs < 0 || PairChancePercent < 0 || PairChancePercent > 100 || PairRewardPercent < 100)
             {
-                problems.Add("Two-item orders need a count of 0 or more, a chance from 0 to 100 and a reward of at least 100 %.");
+                problems.Add("Two-dish orders need a count of 0 or more, a chance from 0 to 100 and a reward of at least 100 %.");
             }
 
             if (FirstOrder.Level < MinLevel)
@@ -90,6 +94,8 @@ namespace SushiPanic.Domain.Orders
                 problems.Add("The first order asks for level " + FirstOrder.Level.ToString(CultureInfo.InvariantCulture) +
                              ", below the minimum order level.");
             }
+
+            Vip.Validate(problems);
         }
     }
 }

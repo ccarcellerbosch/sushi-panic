@@ -1,151 +1,282 @@
 using System;
 using System.Collections.Generic;
+using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Services;
 using SushiPanic.Feel;
 using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
+using SushiPanic.Game.UI;
 using UnityEngine;
 
 namespace SushiPanic.Game.Dining
 {
     /// <summary>
-    /// Mirrors the customers of <see cref="IOrderService"/> (spec §7): a pooled <see cref="CustomerView"/> walks from
-    /// the door to its table along a domain path, eats what it is served and walks back out.
+    /// Mirrors the customers of <see cref="IOrderService"/> (spec §7). One pooled <see cref="CustomerView"/> per dish
+    /// walks from the door to a seat along a domain path; once the whole group sits, the table's
+    /// <see cref="OrderBubble"/> shows the order and which dishes are ready. Tapping it serves the table, or says
+    /// what is missing.
     /// </summary>
     public sealed class DiningView : MonoBehaviour
     {
-        // A customer who is leaving still walks while the next one comes in, so the pool holds two per table.
-        private const int CustomersPerTable = 2;
+        private const string MissingDishesMessage = "Some dishes are missing!";
+
+        // Customers who are leaving still walk while the next ones come in, so the pool holds two groups per table.
+        private const int GroupsPerTable = 2;
 
         // A path is at most every cell once, plus the points outside the door at each end.
         private const int PointsOutsideTheFloor = 2;
 
         [SerializeField] private DiningFloor _floor;
         [SerializeField] private CustomerView _customerPrefab;
+        [Tooltip("One per table, in table order.")]
+        [SerializeField] private OrderBubble[] _bubbles = Array.Empty<OrderBubble>();
         [SerializeField] private DishCatalogue _dishes;
         [SerializeField] private FeelConfig _feel;
+        [Tooltip("Shows that dishes are missing when a bubble is tapped too early.")]
+        [SerializeField] private MessageToastView _toast;
         [Tooltip("Order bubbles face it.")]
         [SerializeField] private Camera _camera;
         [Tooltip("Fur colours, given to customers in turn (spec §11).")]
         [SerializeField] private Material[] _furs = Array.Empty<Material>();
+        [Tooltip("Always the same for VIPs, light enough for their sunglasses to show.")]
+        [SerializeField] private Material _vipFur;
         [Tooltip("Height of the stool top, where a seated customer sits.")]
         [SerializeField, Min(0f)] private float _seatHeightMetres = 0.32f;
         [Tooltip("Where customers appear and vanish, from the entrance cell: outside the door.")]
         [SerializeField] private Vector3 _outsideOffset = new Vector3(1.2f, 0f, 0f);
+        [Tooltip("Customers of one group come in one after the other, this far apart.")]
+        [SerializeField, Min(0f)] private float _groupStaggerSeconds = 0.6f;
 
         private readonly LazyService<IOrderService> _orders = new LazyService<IOrderService>();
         private readonly LazyService<IFloorService> _floorService = new LazyService<IFloorService>();
+        private readonly LazyService<IBoardService> _board = new LazyService<IBoardService>();
 
-        private CustomerView[] _seated;
+        /// <summary>The customers at each table, by dish: dish n of the order is customer n's.</summary>
+        private CustomerView[][] _seated;
         private Pool<CustomerView> _pool;
         private List<FloorCell> _cells;
         private List<Vector3> _points;
+        private Action<CustomerView> _showOrderOnceSeated;
         private Action<CustomerView> _leaveAfterEating;
         private Action<CustomerView> _releaseCustomer;
         private int _arrivals;
 
         private FloorPlan Plan => _floorService.Value.Plan;
 
-        /// <summary>Where a dish served to this table flies: the customer's mouth, wherever the cat is.</summary>
-        public Vector3 ServeTarget(int table)
+        /// <summary>Where a served dish flies: the mouth of the customer it is for, wherever the cat is.</summary>
+        public Vector3 ServeTarget(ServeDestination destination)
         {
-            CustomerView customer = _seated[table];
-            return customer != null ? customer.Mouth : SeatPosition(table);
+            CustomerView customer = _seated[destination.Table][destination.Dish];
+            if (customer == null)
+            {
+                throw new InvalidOperationException(
+                    $"No customer view waits for dish {destination.Dish} at table {destination.Table}; the dining view is out of sync.");
+            }
+
+            return customer.Mouth;
         }
 
         private void Awake()
         {
-            if (_floor.Columns != Plan.Columns || _floor.Rows != Plan.Rows)
+            IOrderService orders = _orders.Value;
+            if (_floor.Columns != Plan.Columns || _floor.Rows != Plan.Rows || _bubbles.Length != orders.TableCount)
             {
                 throw new InvalidOperationException(
-                    $"The scene's floor is {_floor.Columns}x{_floor.Rows}, the rules want {Plan.Columns}x{Plan.Rows}. " +
-                    "Rebuild the scene: Sushi Panic/Scene/Rebuild Main Scene.");
+                    $"The scene has a {_floor.Columns}x{_floor.Rows} floor and {_bubbles.Length} order bubbles; the rules want " +
+                    $"{Plan.Columns}x{Plan.Rows} and {orders.TableCount}. Rebuild the scene: Sushi Panic/Scene/Rebuild Main Scene.");
             }
 
-            IOrderService orders = _orders.Value;
             int cells = Plan.Columns * Plan.Rows;
-            _seated = new CustomerView[orders.TableCount];
+            _seated = new CustomerView[orders.TableCount][];
+            for (int table = 0; table < _seated.Length; table++)
+            {
+                _seated[table] = new CustomerView[Order.MaxDishes];
+            }
+
             _cells = new List<FloorCell>(cells);
             _points = new List<Vector3>(cells + PointsOutsideTheFloor);
-            _leaveAfterEating = LeaveAfterEating;
+            _showOrderOnceSeated = ShowOrderOnceSeated;
+            _leaveAfterEating = Leave;
             _releaseCustomer = ReleaseCustomer;
 
-            int capacity = orders.TableCount * CustomersPerTable;
+            Action<int> serveTable = ServeTable;
+            Quaternion facingTheCamera = _camera.transform.rotation;
+            for (int table = 0; table < _bubbles.Length; table++)
+            {
+                _bubbles[table].Setup(table, serveTable, facingTheCamera);
+            }
+
+            int capacity = orders.TableCount * Order.MaxDishes * GroupsPerTable;
             _pool = new Pool<CustomerView>(CreateCustomer, customer => customer.Activate(), customer => customer.Deactivate(), capacity);
             _pool.Prewarm(capacity);
 
             orders.OnCustomerArrived += HandleCustomerArrived;
             orders.OnOrderServed += HandleOrderServed;
-            orders.OnOrderSkipped += HandleOrderSkipped;
+            orders.OnCustomerLeft += HandleCustomerLeft;
+
+            IBoardService board = _board.Value;
+            board.OnItemSpawned += HandleItemSpawned;
+            board.OnItemsMerged += HandleItemsMerged;
+            board.OnItemSold += HandleItemSold;
+            board.OnSaleUndone += HandleSaleUndone;
 
             // Customers already seated, such as after loading a save, sit down at once.
             for (int table = 0; table < orders.TableCount; table++)
             {
                 if (orders.TryGetOrder(table, out Order order))
                 {
-                    _points.Clear();
-                    _points.Add(SeatPosition(table));
-                    Seat(table, order, _points);
+                    SeatGroup(table, order, walkIn: false);
                 }
             }
         }
 
         private void OnDestroy()
         {
-            if (!_orders.IsResolved)
+            if (_orders.IsResolved)
+            {
+                IOrderService orders = _orders.Value;
+                orders.OnCustomerArrived -= HandleCustomerArrived;
+                orders.OnOrderServed -= HandleOrderServed;
+                orders.OnCustomerLeft -= HandleCustomerLeft;
+            }
+
+            if (_board.IsResolved)
+            {
+                IBoardService board = _board.Value;
+                board.OnItemSpawned -= HandleItemSpawned;
+                board.OnItemsMerged -= HandleItemsMerged;
+                board.OnItemSold -= HandleItemSold;
+                board.OnSaleUndone -= HandleSaleUndone;
+            }
+        }
+
+        private void HandleCustomerArrived(int table, Order order) => SeatGroup(table, order, walkIn: true);
+
+        private void HandleOrderServed(int table, Order order, int coins)
+        {
+            _bubbles[table].Hide();
+            float flight = _feel.Item.ServeArc.DurationSeconds;
+            for (int dish = 0; dish < order.Count; dish++)
+            {
+                TakeSeated(table, dish).ServeDish(flight);
+            }
+
+            // Serving took dishes off the board, which may change what the other tables can have.
+            RefreshReadiness();
+        }
+
+        private void HandleCustomerLeft(int table)
+        {
+            _bubbles[table].Hide();
+            for (int dish = 0; dish < Order.MaxDishes; dish++)
+            {
+                if (_seated[table][dish] != null)
+                {
+                    Leave(TakeSeated(table, dish));
+                }
+            }
+        }
+
+        private void HandleItemSpawned(int cell, Item item, BoardPoint origin) => RefreshReadiness();
+
+        private void HandleItemsMerged(int from, int into, Item result) => RefreshReadiness();
+
+        private void HandleItemSold(int cell, Item item, int coins) => RefreshReadiness();
+
+        private void HandleSaleUndone(int cell, Item item) => RefreshReadiness();
+
+        private void ServeTable(int table)
+        {
+            if (_orders.Value.Serve(table) == ServeOutcome.MissingItems)
+            {
+                _toast.Show(MissingDishesMessage);
+            }
+        }
+
+        // The order shows once the whole group has sat down.
+        private void ShowOrderOnceSeated(CustomerView customer)
+        {
+            int table = customer.Table;
+            if (!_orders.Value.TryGetOrder(table, out Order order))
             {
                 return;
             }
 
+            for (int dish = 0; dish < order.Count; dish++)
+            {
+                if (!_seated[table][dish].IsSeated)
+                {
+                    return;
+                }
+            }
+
+            _bubbles[table].Show(order, _dishes);
+            RefreshReadiness();
+        }
+
+        // Each dish gets its tick; the bubble lights up once every dish is there.
+        private void RefreshReadiness()
+        {
             IOrderService orders = _orders.Value;
-            orders.OnCustomerArrived -= HandleCustomerArrived;
-            orders.OnOrderServed -= HandleOrderServed;
-            orders.OnOrderSkipped -= HandleOrderSkipped;
+            for (int table = 0; table < _bubbles.Length; table++)
+            {
+                if (!orders.TryGetOrder(table, out Order order))
+                {
+                    continue;
+                }
+
+                OrderBubble bubble = _bubbles[table];
+                for (int dish = 0; dish < order.Count; dish++)
+                {
+                    bubble.SetDishReady(dish, orders.IsDishReady(table, dish));
+                }
+
+                bubble.SetOrderReady(orders.CanServe(table));
+            }
         }
 
-        private void HandleCustomerArrived(int table, Order order)
+        private void SeatGroup(int table, Order order, bool walkIn)
         {
-            FindPath(Plan.Entrance, SeatOf(table), fromOutside: true);
-            Seat(table, order, _points);
-        }
+            for (int dish = 0; dish < order.Count; dish++)
+            {
+                // A VIP sits behind the table, facing the player, so the sunglasses show.
+                int seat = order.IsVip ? Plan.Tables[table].Seats.Count - 1 : dish;
+                if (walkIn)
+                {
+                    FindPath(Plan.Entrance, SeatOf(table, seat), towardsSeat: true);
+                }
+                else
+                {
+                    _points.Clear();
+                    _points.Add(SeatPosition(table, seat));
+                }
 
-        private void HandleOrderServed(int table, Order order, int coins)
-        {
-            CustomerView customer = TakeSeated(table);
-            customer.ServeDish(_feel.Item.ServeArc.DurationSeconds);
-        }
-
-        private void HandleOrderSkipped(int table) => Leave(TakeSeated(table));
-
-        private void LeaveAfterEating(CustomerView customer) => Leave(customer);
-
-        private void Seat(int table, Order order, List<Vector3> path)
-        {
-            CustomerView customer = _pool.Get();
-            Material fur = _furs[_arrivals++ % _furs.Length];
-            customer.Arrive(table, fur, order, _dishes, path, SeatYaw(table));
-            _seated[table] = customer;
+                CustomerView customer = _pool.Get();
+                Material fur = order.IsVip ? _vipFur : _furs[_arrivals++ % _furs.Length];
+                customer.Arrive(table, seat, order.IsVip, fur, _points, SeatYaw(table, seat), dish * _groupStaggerSeconds);
+                _seated[table][dish] = customer;
+            }
         }
 
         private void Leave(CustomerView customer)
         {
-            FindPath(SeatOf(customer.LastTable), Plan.Entrance, fromOutside: false);
+            FindPath(SeatOf(customer.LastTable, customer.Seat), Plan.Entrance, towardsSeat: false);
             Vector3 last = _points[_points.Count - 1];
             Vector3 beforeLast = _points[_points.Count - 2];
             customer.Leave(_points, YawAlong(last - beforeLast));
         }
 
-        private CustomerView TakeSeated(int table)
+        private CustomerView TakeSeated(int table, int dish)
         {
-            CustomerView customer = _seated[table];
+            CustomerView customer = _seated[table][dish];
             if (customer == null)
             {
-                throw new InvalidOperationException($"No customer view sits at table {table}; the dining view is out of sync.");
+                throw new InvalidOperationException($"No customer view sits at table {table} for dish {dish}; the dining view is out of sync.");
             }
 
-            _seated[table] = null;
+            _seated[table][dish] = null;
             return customer;
         }
 
@@ -153,7 +284,7 @@ namespace SushiPanic.Game.Dining
         /// Writes the walk between the door and a seat into <see cref="_points"/>: the domain path through the cells,
         /// the stool top at the seat end, and a point outside the door at the entrance end.
         /// </summary>
-        private void FindPath(FloorCell from, FloorCell to, bool fromOutside)
+        private void FindPath(FloorCell from, FloorCell to, bool towardsSeat)
         {
             if (!_floorService.Value.TryFindPath(from, to, _cells))
             {
@@ -162,7 +293,7 @@ namespace SushiPanic.Game.Dining
 
             Vector3 outside = _floor.CellCenter(Plan.Entrance) + _outsideOffset;
             _points.Clear();
-            if (fromOutside)
+            if (towardsSeat)
             {
                 _points.Add(outside);
             }
@@ -170,22 +301,23 @@ namespace SushiPanic.Game.Dining
             for (int index = 0; index < _cells.Count; index++)
             {
                 Vector3 point = _floor.CellCenter(_cells[index]);
-                bool isSeat = fromOutside ? index == _cells.Count - 1 : index == 0;
+                bool isSeat = towardsSeat ? index == _cells.Count - 1 : index == 0;
                 _points.Add(isSeat ? point + Vector3.up * _seatHeightMetres : point);
             }
 
-            if (!fromOutside)
+            if (!towardsSeat)
             {
                 _points.Add(outside);
             }
         }
 
-        private FloorCell SeatOf(int table) => Plan.Tables[table].Seat;
+        private FloorCell SeatOf(int table, int seat) => Plan.Tables[table].Seats[seat];
 
-        private Vector3 SeatPosition(int table) => _floor.CellCenter(SeatOf(table)) + Vector3.up * _seatHeightMetres;
+        private Vector3 SeatPosition(int table, int seat) => _floor.CellCenter(SeatOf(table, seat)) + Vector3.up * _seatHeightMetres;
 
         // Seated customers face their table.
-        private float SeatYaw(int table) => YawAlong(_floor.AreaCenter(Plan.Tables[table].Footprint) - SeatPosition(table));
+        private float SeatYaw(int table, int seat) =>
+            YawAlong(_floor.AreaCenter(Plan.Tables[table].Footprint) - SeatPosition(table, seat));
 
         private static float YawAlong(Vector3 direction) => Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
 
@@ -193,7 +325,7 @@ namespace SushiPanic.Game.Dining
         {
             CustomerView customer = Instantiate(_customerPrefab, transform);
             int maxWaypoints = Plan.Columns * Plan.Rows + PointsOutsideTheFloor;
-            customer.Setup(_feel.Cat, maxWaypoints, _camera.transform.rotation, _leaveAfterEating, _releaseCustomer);
+            customer.Setup(_feel.Cat, maxWaypoints, _showOrderOnceSeated, _leaveAfterEating, _releaseCustomer);
             return customer;
         }
 

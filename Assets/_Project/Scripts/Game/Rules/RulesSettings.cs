@@ -66,10 +66,11 @@ namespace SushiPanic.Game.Rules
             new RectInt(4, 8, 6, 4),
             new RectInt(11, 6, 2, 2),
         };
-        [SerializeField] private Table[] _tables =
+        [Tooltip("Seat 0 is in front of the table, seat 1 behind it: an order of two dishes brings two customers.")]
+        [SerializeField] private Table[] _diningTables =
         {
-            new Table(new RectInt(6, 14, 3, 2), new Vector2Int(7, 13)),
-            new Table(new RectInt(10, 14, 3, 2), new Vector2Int(11, 13)),
+            new Table(new RectInt(6, 14, 3, 2), new Vector2Int(7, 13), new Vector2Int(7, 16)),
+            new Table(new RectInt(10, 14, 3, 2), new Vector2Int(11, 13), new Vector2Int(11, 16)),
         };
 
         [Header("Customers and orders (spec §7)")]
@@ -83,6 +84,12 @@ namespace SushiPanic.Game.Rules
         [Tooltip("The scripted first order of the tutorial.")]
         [SerializeField, Min(0)] private int _firstOrderChain;
         [SerializeField, Min(1)] private int _firstOrderLevel = 2;
+
+        [Header("VIP customers (spec §7)")]
+        [SerializeField, Min(0)] private int _ordersBeforeVips = 3;
+        [SerializeField, Range(0, 100)] private int _vipChancePercent = 15;
+        [SerializeField, Min(100)] private int _vipRewardPercent = 300;
+        [SerializeField, Min(1f)] private float _vipPatienceSeconds = 45f;
 
         public GameCatalogue ToCatalogue() => new GameCatalogue(
             _boardColumns,
@@ -103,7 +110,7 @@ namespace SushiPanic.Game.Rules
                 _floorRows,
                 ToCell(_entrance),
                 _obstacles.Select(ToRect),
-                _tables.Select(table => table.ToDefinition())),
+                _diningTables.Select(table => table.ToDefinition())),
             new OrderTable(
                 TimeSpan.FromSeconds(_arrivalDelaySeconds),
                 _levelOffsetPercents,
@@ -111,7 +118,8 @@ namespace SushiPanic.Game.Rules
                 _ordersBeforePairs,
                 _pairChancePercent,
                 _pairRewardPercent,
-                new Item(_firstOrderChain, _firstOrderLevel)));
+                new Item(_firstOrderChain, _firstOrderLevel),
+                new VipRules(_ordersBeforeVips, _vipChancePercent, _vipRewardPercent, TimeSpan.FromSeconds(_vipPatienceSeconds))));
 
         // Whole milliseconds: a float such as 3.4 is not exact, and the recharge maths runs on exact ticks.
         private static TimeSpan ToChargeTime(float seconds) => TimeSpan.FromMilliseconds(Math.Round(seconds * 1000.0));
@@ -184,16 +192,16 @@ namespace SushiPanic.Game.Rules
         private sealed class Table
         {
             [SerializeField] private RectInt _footprint;
-            [Tooltip("The walkable cell where the customer sits, next to the table.")]
-            [SerializeField] private Vector2Int _seat;
+            [Tooltip("The walkable cells where customers sit, next to the table.")]
+            [SerializeField] private Vector2Int[] _seats;
 
-            public Table(RectInt footprint, Vector2Int seat)
+            public Table(RectInt footprint, params Vector2Int[] seats)
             {
                 _footprint = footprint;
-                _seat = seat;
+                _seats = seats;
             }
 
-            public TableDefinition ToDefinition() => new TableDefinition(ToRect(_footprint), ToCell(_seat));
+            public TableDefinition ToDefinition() => new TableDefinition(ToRect(_footprint), _seats.Select(ToCell));
         }
 
         [Serializable]

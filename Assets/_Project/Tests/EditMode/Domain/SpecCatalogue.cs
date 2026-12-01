@@ -19,6 +19,7 @@ namespace SushiPanic.Tests.EditMode.Domain
         public static readonly BoardPoint SushiOutput = new BoardPoint(1f, 6f);
         public static readonly FloorCell Entrance = new FloorCell(13, 12);
         public static readonly TimeSpan ArrivalDelay = TimeSpan.FromSeconds(4);
+        public static readonly TimeSpan VipPatience = TimeSpan.FromSeconds(45);
 
         /// <param name="floor">Replaces the spec floor, e.g. with a single table.</param>
         /// <param name="orders">Replaces the spec order numbers.</param>
@@ -65,19 +66,22 @@ namespace SushiPanic.Tests.EditMode.Domain
             new[] { new FloorRect(3, 0, 8, 9), new FloorRect(4, 8, 6, 4), new FloorRect(11, 6, 2, 2) },
             new[]
             {
-                new TableDefinition(new FloorRect(6, 14, 3, 2), new FloorCell(7, 13)),
-                new TableDefinition(new FloorRect(10, 14, 3, 2), new FloorCell(11, 13)),
+                new TableDefinition(new FloorRect(6, 14, 3, 2), new[] { new FloorCell(7, 13), new FloorCell(7, 16) }),
+                new TableDefinition(new FloorRect(10, 14, 3, 2), new[] { new FloorCell(11, 13), new FloorCell(11, 16) }),
             });
 
-        /// <summary>The spec floor with only its first table, so order tests see one customer at a time.</summary>
+        /// <summary>The spec floor with only its first table, so order tests see one group at a time.</summary>
         public static FloorPlan OneTableFloor()
         {
             FloorPlan spec = Floor();
             return new FloorPlan(spec.Columns, spec.Rows, spec.Entrance, spec.Obstacles, new[] { spec.Tables[0] });
         }
 
-        public static OrderTable Orders(int ordersBeforePairs = 5) => new OrderTable(
-            ArrivalDelay, new[] { 40, 45, 15 }, 2, ordersBeforePairs, 25, 120, new Item(Sushi, 2));
+        public static OrderTable Orders(int ordersBeforePairs = 5, VipRules vip = null) => new OrderTable(
+            ArrivalDelay, new[] { 40, 45, 15 }, 2, ordersBeforePairs, 25, 120, new Item(Sushi, 2), vip ?? Vip());
+
+        public static VipRules Vip(int ordersBefore = 3, int chancePercent = 15) =>
+            new VipRules(ordersBefore, chancePercent, 300, VipPatience);
 
         public static ChainDefinition Chain(string id, params string[] ingredients)
         {
