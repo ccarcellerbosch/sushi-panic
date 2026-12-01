@@ -1,5 +1,6 @@
 using System;
 using SushiPanic.Domain.Board;
+using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 
 namespace SushiPanic.Domain.Orders
@@ -9,7 +10,7 @@ namespace SushiPanic.Domain.Orders
     /// table empties. Nobody but a VIP runs out of patience, and nothing is ever lost. Tables are identified by their
     /// index in the floor plan.
     /// </summary>
-    public interface IOrderService : IService
+    public interface IOrderService : IService, ISaveParticipant
     {
         /// <summary>Customers took a table and placed an order. Args: table, order.</summary>
         event Action<int, Order> OnCustomerArrived;

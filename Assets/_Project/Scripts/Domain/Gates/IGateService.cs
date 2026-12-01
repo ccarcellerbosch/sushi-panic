@@ -1,11 +1,12 @@
 using System;
 using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 
 namespace SushiPanic.Domain.Gates
 {
     /// <summary>The ingredients the player has bought for each chain (spec §6). Purchases are permanent and happen in order.</summary>
-    public interface IGateService : IService
+    public interface IGateService : IService, ISaveParticipant
     {
         /// <summary>Args: chain index, the gate bought.</summary>
         event Action<int, GateDefinition> OnGateBought;

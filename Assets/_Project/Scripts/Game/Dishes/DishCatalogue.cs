@@ -43,6 +43,9 @@ namespace SushiPanic.Game.Dishes
 
         public string DishName(Item item) => _chains[item.Chain].DishName(item.Level);
 
+        /// <summary>How many dishes the chain has, which <see cref="Validate"/> checks against the rules.</summary>
+        public int LevelCount(int chain) => _chains[chain].DishCount;
+
         public Mesh Mesh(int chain) => _chains[chain].Mesh;
 
         public Material Material(Item item) => _levelMaterials[item.Level - 1];
@@ -108,6 +111,8 @@ namespace SushiPanic.Game.Dishes
             }
 
             public Mesh Mesh => _mesh;
+
+            public int DishCount => _dishNames.Length;
 
             public string DishName(int level) => _dishNames[level - 1];
 

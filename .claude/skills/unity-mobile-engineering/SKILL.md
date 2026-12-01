@@ -316,6 +316,15 @@ Each project writes its budgets down for its reference device: frame rate, main-
   - Run the Profiler over USB on a development build, and save the captures.
   - Track the build size every milestone. Use managed stripping, and remove unused packages and engine modules.
 
+## Saving
+
+- **Each system saves its own state** into one versioned save object, and checks it on the way back in. A central saver that knows every system's fields breaks each time one of them changes.
+- **The save holds plain data:** numbers, strings, flat arrays, times as UTC ticks. It never stores engine objects, and it never stores what can be computed from the rules.
+- **Time-based rules work from timestamps,** not from counters ticked every frame. Offline progress then needs no special case: the next tick catches up.
+- **Write to a temporary file, then replace the save.** A kill mid-write then leaves the old save, not half a file. On load, a leftover temporary file means the kill came between the two steps.
+- **A save that can't be loaded never blocks the game.** Set it aside for a bug report, start a new game, and log the reason.
+- **Save after changes settle, and when the app goes to the background.** Mobile operating systems kill background apps without warning. Writing allocates, so don't write while the player is in the middle of an action.
+
 ## Async
 
 - **Async is for I/O:** saving, loading, network. Gameplay stays synchronous and frame-driven.
@@ -392,7 +401,7 @@ Each project writes its budgets down for its reference device: frame rate, main-
 
 ## Finishing a change
 
-1. **Prove it** with the project's batch commands. Close the Editor first, because batch mode cannot open a project that is already open.
+1. **Prove it** with the project's commands. When the Editor is open on the project, run them in that Editor (for example through the Unity CLI and the `com.unity.pipeline` package), and never ask the user to close it. Batch mode cannot open a project that is already open, so keep it for when no Editor has the project open.
    - Run the tests every time.
    - Rebuild generated content if a builder changed.
    - Capture screenshots if visuals changed.

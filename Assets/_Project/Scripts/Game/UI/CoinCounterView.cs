@@ -9,7 +9,8 @@ namespace SushiPanic.Game.UI
 {
     /// <summary>
     /// The coin counter of the HUD. The number rolls toward the balance and the counter punches when coins come in
-    /// (spec §12, "Pay"). Sleeps (disables Update) once the number has caught up.
+    /// (spec §12, "Pay"); it flashes red when something can't be paid ("Not enough coins"). Sleeps (disables Update)
+    /// once everything has settled.
     /// </summary>
     public sealed class CoinCounterView : MonoBehaviour
     {
@@ -26,6 +27,8 @@ namespace SushiPanic.Game.UI
         private float _shown;
         private int _balance;
         private Spring _punch;
+        private Tween _refusal;
+        private Color _labelColor;
 
         private UiFeel Feel => _feel.Ui;
 
@@ -33,7 +36,9 @@ namespace SushiPanic.Game.UI
         {
             _balance = _wallet.Value.Coins;
             _shown = _balance;
+            _labelColor = _label.color;
             _wallet.Value.OnCoinsChanged += HandleCoinsChanged;
+            _wallet.Value.OnSpendRefused += HandleSpendRefused;
             Draw();
             enabled = false;
         }
@@ -43,6 +48,7 @@ namespace SushiPanic.Game.UI
             if (_wallet.IsResolved)
             {
                 _wallet.Value.OnCoinsChanged -= HandleCoinsChanged;
+                _wallet.Value.OnSpendRefused -= HandleSpendRefused;
             }
         }
 
@@ -57,12 +63,19 @@ namespace SushiPanic.Game.UI
             enabled = true;
         }
 
+        private void HandleSpendRefused(int price)
+        {
+            _refusal = Tween.Start(Feel.NotEnoughCoinsSeconds);
+            enabled = true;
+        }
+
         private void Update()
         {
             float deltaTime = Time.unscaledDeltaTime;
             _shown = Damp.Toward(_shown, _balance, Feel.CoinRollSharpness, deltaTime);
             _punch.Step(0f, Feel.CoinPunch, deltaTime);
             _punchTarget.localScale = Vector3.one * (1f + _punch.Value);
+            _label.color = Color.Lerp(Feel.NotEnoughCoinsColor, _labelColor, _refusal.Step(deltaTime));
 
             bool hasCaughtUp = Mathf.Abs(_balance - _shown) < CaughtUp;
             if (hasCaughtUp)
@@ -71,7 +84,7 @@ namespace SushiPanic.Game.UI
             }
 
             Draw();
-            if (hasCaughtUp && _punch.IsSettled(0f))
+            if (hasCaughtUp && _punch.IsSettled(0f) && !_refusal.IsRunning)
             {
                 _punch = default;
                 _punchTarget.localScale = Vector3.one;

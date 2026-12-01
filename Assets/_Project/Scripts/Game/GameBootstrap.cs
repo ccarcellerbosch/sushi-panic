@@ -7,6 +7,7 @@ using SushiPanic.Domain.Economy;
 using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Gates;
 using SushiPanic.Domain.Orders;
+using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Stations;
 using SushiPanic.Game.Board;
@@ -16,6 +17,7 @@ using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Platform;
 using SushiPanic.Game.Rules;
+using SushiPanic.Game.Save;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using Object = UnityEngine.Object;
@@ -23,8 +25,9 @@ using Object = UnityEngine.Object;
 namespace SushiPanic.Game
 {
     /// <summary>
-    /// Entry point of the Main scene. It checks the data, registers the game services, then wires camera and input.
-    /// It runs before every other script, so views find their services ready when they wake up.
+    /// Entry point of the Main scene. It checks the data, registers the game services, loads the save, then wires
+    /// camera and input. It runs before every other script, so views find their services ready, and the saved game
+    /// already in them, when they wake up.
     /// </summary>
     [DefaultExecutionOrder(-1000)]
     public sealed class GameBootstrap : MonoBehaviour
@@ -45,6 +48,8 @@ namespace SushiPanic.Game
         [SerializeField] private DishCatalogue _dishes;
         [SerializeField] private GestureSettings _gestureSettings;
 
+        [SerializeField] private AutosaveDriver _autosave;
+
         [Header("Development")]
         [SerializeField] private DebugHud _debugHud;
 
@@ -57,6 +62,9 @@ namespace SushiPanic.Game
             Application.targetFrameRate = _targetFrameRate;
 
             RegisterServices();
+            var saves = new SaveStore(Application.persistentDataPath);
+            LoadSave(saves);
+            _autosave.Initialize(saves);
 
             _cameraRig.Initialize(_camera, _board.Center);
 
@@ -67,7 +75,7 @@ namespace SushiPanic.Game
 
             if (Debug.isDebugBuild)
             {
-                _debugHud.Initialize(_camera, _cameraRig, _board);
+                _debugHud.Initialize(_camera, _cameraRig, _board, _autosave);
             }
             else
             {
@@ -85,6 +93,28 @@ namespace SushiPanic.Game
         private static void ClearServicesOnLoad()
         {
             ServiceLocator.Clear();
+        }
+
+        // A save that can't be read never blocks the game: it is set aside for a bug report and a new game starts.
+        private void LoadSave(SaveStore saves)
+        {
+            try
+            {
+                if (saves.TryLoad(out SaveData save))
+                {
+                    ServiceLocator.GetService<ISaveService>().Restore(save);
+                }
+            }
+            catch (SaveDataException exception)
+            {
+                Debug.LogWarning("[GameBootstrap] Starting a new game; the save couldn't be loaded.");
+                Debug.LogException(exception);
+                saves.SetAside();
+
+                // The services may be half loaded, so they are replaced by new ones.
+                ServiceLocator.Clear();
+                RegisterServices();
+            }
         }
 
         private void RegisterServices()
@@ -108,6 +138,7 @@ namespace SushiPanic.Game
             ServiceLocator.Register<IStationService>(new StationService(catalogue, clock, random));
             ServiceLocator.Register<IFloorService>(new FloorService(catalogue.Floor));
             ServiceLocator.Register<IOrderService>(new OrderService(catalogue, clock, random));
+            ServiceLocator.Register<ISaveService>(new SaveService(clock));
             ServiceLocator.InitializeAll();
         }
 
@@ -121,6 +152,7 @@ namespace SushiPanic.Game
             Require(_eventSystem, nameof(_eventSystem));
             Require(_board, nameof(_board));
             Require(_gestureSettings, nameof(_gestureSettings));
+            Require(_autosave, nameof(_autosave));
             Require(_debugHud, nameof(_debugHud));
         }
 

@@ -92,6 +92,45 @@ namespace SushiPanic.Editor
             return view;
         }
 
+        /// <summary>The "New dish!" banner (spec §4): the dish, its name and its bonus, under the toasts.</summary>
+        public static NewDishBannerView BuildNewDishBanner(RectTransform parent, DishCatalogue dishes, FeelConfig feel)
+        {
+            RectTransform root = Rect("New Dish Banner", parent);
+            Stretch(root);
+
+            RectTransform panel = Card("Panel", root, Mustard);
+            Place(panel, new Vector2(0.5f, 1f), new Vector2(0f, -580f), new Vector2(760f, 170f));
+
+            RectTransform icon = Card("Icon", panel, Paper);
+            Place(icon, new Vector2(0f, 0.5f), new Vector2(95f, 0f), new Vector2(120f, 120f));
+            TMP_Text iconLevel = Text("Level", icon, 50f, Ink, FontStyles.Bold);
+            Stretch(iconLevel.rectTransform);
+
+            TMP_Text title = Text("Title", panel, 36f, Ink, FontStyles.Bold);
+            title.text = "New dish!";
+            title.alignment = TextAlignmentOptions.MidlineLeft;
+            Place(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(380f, 38f), new Vector2(380f, 50f));
+
+            TMP_Text dishName = Text("Dish", panel, 44f, Ink, FontStyles.Bold);
+            dishName.alignment = TextAlignmentOptions.MidlineLeft;
+            Place(dishName.rectTransform, new Vector2(0f, 0.5f), new Vector2(380f, -22f), new Vector2(380f, 64f));
+
+            TMP_Text bonus = Text("Bonus", panel, 48f, Vermilion, FontStyles.Bold);
+            bonus.alignment = TextAlignmentOptions.MidlineRight;
+            Place(bonus.rectTransform, new Vector2(1f, 0.5f), new Vector2(-90f, 0f), new Vector2(150f, 80f));
+
+            var view = root.gameObject.AddComponent<NewDishBannerView>();
+            SerializedFields.Set(view, "_panel", panel);
+            SerializedFields.Set(view, "_dishName", dishName);
+            SerializedFields.Set(view, "_bonus", bonus);
+            SerializedFields.Set(view, "_icon", icon.GetComponent<Image>());
+            SerializedFields.Set(view, "_iconLevel", iconLevel);
+            SerializedFields.Set(view, "_dishes", dishes);
+            SerializedFields.Set(view, "_feel", feel);
+            panel.gameObject.SetActive(false);
+            return view;
+        }
+
         /// <summary>A one-line message under the coin counter, such as "Some dishes are missing!".</summary>
         public static MessageToastView BuildMessageToast(RectTransform parent)
         {

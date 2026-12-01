@@ -10,6 +10,7 @@ using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Rules;
+using SushiPanic.Game.Save;
 using SushiPanic.Game.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -74,21 +75,25 @@ namespace SushiPanic.Editor
             // Pose the camera now: world labels face it, and the Scene and Game views match what the player sees.
             cameraRig.Initialize(camera, board.Center);
 
-            GameplayBuilder.CreateStations(rules, board, palette, feel, camera);
             SellBinView sellBin = GameplayBuilder.CreateSellBin(palette, feel);
             DishCatalogue dishes = GameplayBuilder.CreateDishCatalogue(rules);
 
-            // Later siblings draw on top: the gate prompt covers everything else.
+            // Later siblings draw on top: the panels cover the HUD and the toasts.
             RectTransform ui = UiBuilder.CreateCanvas();
             HudBuilder.BuildCoinCounter(ui, feel);
             UiBuilder.BuildUndoToast(ui);
             MessageToastView toast = UiBuilder.BuildMessageToast(ui);
+            UiBuilder.BuildNewDishBanner(ui, dishes, feel);
+            StationPanelView stationPanel = StationPanelBuilder.Build(ui, dishes, feel);
             GatePromptView gatePrompt = UiBuilder.BuildGatePrompt(ui, dishes, feel);
+
+            GameplayBuilder.CreateStations(rules, board, palette, feel, camera, stationPanel);
 
             CustomerView customer = CatPrefabBuilder.Build(palette.Furs[0], palette.CatEyes, palette.Sunglasses);
             DiningView dining = DiningBuilder.CreateView(floor, customer, bubbles, dishes, feel, toast, camera, palette.Furs, palette.FurWhite);
             GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dining, dishes, feel, camera, palette);
             new GameObject("Rules Ticker").AddComponent<RulesTicker>();
+            var autosave = new GameObject("Autosave").AddComponent<AutosaveDriver>();
 
             EventSystem eventSystem = CreateEventSystem();
             var pointerInput = new GameObject("Pointer Input").AddComponent<PointerInput>();
@@ -97,6 +102,7 @@ namespace SushiPanic.Editor
             var bootstrap = new GameObject("GameBootstrap").AddComponent<GameBootstrap>();
             SerializedFields.Set(bootstrap, "_rules", rulesSettings);
             SerializedFields.Set(bootstrap, "_dishes", dishes);
+            SerializedFields.Set(bootstrap, "_autosave", autosave);
             SerializedFields.Set(bootstrap, "_camera", camera);
             SerializedFields.Set(bootstrap, "_cameraRig", cameraRig);
             SerializedFields.Set(bootstrap, "_pointerInput", pointerInput);
