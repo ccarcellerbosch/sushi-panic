@@ -66,7 +66,8 @@ namespace SushiPanic.Editor
 
             DiningFloor floor = DiningBuilder.CreateFloor(rules.Floor);
             CreateEnvironment(palette, doorwayZ: floor.CellCenter(rules.Floor.Entrance).z);
-            DiningBuilder.CreateTables(rules.Floor, floor, palette);
+            var bubbleLooks = new OrderBubbleBuilder.Looks(palette.Bubble, palette.BubbleReady, palette.Tick, palette.VipTimer, palette.TimerTrack);
+            OrderBubble[] bubbles = DiningBuilder.CreateTables(rules.Floor, floor, palette, bubbleLooks);
 
             BoardGrid board = GameplayBuilder.CreateBoard(rules, palette);
 
@@ -76,15 +77,16 @@ namespace SushiPanic.Editor
             GameplayBuilder.CreateStations(rules, board, palette, feel, camera);
             SellBinView sellBin = GameplayBuilder.CreateSellBin(palette, feel);
             DishCatalogue dishes = GameplayBuilder.CreateDishCatalogue(rules);
-            CustomerView customer = CatPrefabBuilder.Build(palette.Furs[0], palette.CatEyes, palette.Bubble);
-            DiningView dining = DiningBuilder.CreateView(floor, customer, dishes, feel, camera, palette.Furs);
 
             // Later siblings draw on top: the gate prompt covers everything else.
             RectTransform ui = UiBuilder.CreateCanvas();
             HudBuilder.BuildCoinCounter(ui, feel);
-            HudBuilder.BuildOrderCards(ui, rules.Floor.Tables.Count, dishes);
             UiBuilder.BuildUndoToast(ui);
+            MessageToastView toast = UiBuilder.BuildMessageToast(ui);
             GatePromptView gatePrompt = UiBuilder.BuildGatePrompt(ui, dishes, feel);
+
+            CustomerView customer = CatPrefabBuilder.Build(palette.Furs[0], palette.CatEyes, palette.Sunglasses);
+            DiningView dining = DiningBuilder.CreateView(floor, customer, bubbles, dishes, feel, toast, camera, palette.Furs, palette.FurWhite);
             GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dining, dishes, feel, camera, palette);
             new GameObject("Rules Ticker").AddComponent<RulesTicker>();
 

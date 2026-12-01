@@ -75,7 +75,7 @@ namespace SushiPanic.Game.Board
             IOrderService orders = _orders.Value;
             orders.OnCustomerArrived += HandleCustomerArrived;
             orders.OnOrderServed += HandleOrderServed;
-            orders.OnOrderSkipped += HandleOrderSkipped;
+            orders.OnCustomerLeft += HandleCustomerLeft;
 
             ShowBoard(board.Board);
         }
@@ -99,7 +99,7 @@ namespace SushiPanic.Game.Board
                 IOrderService orders = _orders.Value;
                 orders.OnCustomerArrived -= HandleCustomerArrived;
                 orders.OnOrderServed -= HandleOrderServed;
-                orders.OnOrderSkipped -= HandleOrderSkipped;
+                orders.OnCustomerLeft -= HandleCustomerLeft;
             }
         }
 
@@ -159,18 +159,18 @@ namespace SushiPanic.Game.Board
 
         private void HandleSaleUndone(int cell, Item item) => TakeView(cell, item).ArcHome(_sellBin.Mouth, Feel.SpawnArc);
 
-        private void HandleItemServed(int cell, Item item, int table)
+        private void HandleItemServed(int cell, Item item, ServeDestination destination)
         {
             ItemView view = ViewAt(cell);
             _views[cell] = null;
-            view.Retire(_dining.ServeTarget(table), Feel.ServeArc);
+            view.Retire(_dining.ServeTarget(destination), Feel.ServeArc);
         }
 
         private void HandleCustomerArrived(int table, Order order) => RefreshWanted();
 
         private void HandleOrderServed(int table, Order order, int coins) => RefreshWanted();
 
-        private void HandleOrderSkipped(int table) => RefreshWanted();
+        private void HandleCustomerLeft(int table) => RefreshWanted();
 
         // Badges follow both the orders and the dishes: new items appear and merges change what an item is.
         private void RefreshWanted()

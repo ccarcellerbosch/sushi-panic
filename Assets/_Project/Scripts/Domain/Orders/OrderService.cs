@@ -13,7 +13,6 @@ namespace SushiPanic.Domain.Orders
     public sealed class OrderService : IOrderService
     {
         private const int PercentTotal = 100;
-        private const int MaxItemsPerOrder = 2;
         private const int NoCell = -1;
 
         private static readonly Type[] DependsOn =
@@ -25,8 +24,9 @@ namespace SushiPanic.Domain.Orders
         private readonly IRandom _random;
         private readonly Order?[] _orders;
         private readonly DateTime[] _nextArrivalUtc;
+        private readonly DateTime[] _vipLeavesUtc;
         private readonly int[] _openChains;
-        private readonly int[] _orderCells = new int[MaxItemsPerOrder];
+        private readonly int[] _dishCells = new int[Order.MaxDishes];
 
         private IWalletService _wallet;
         private IBoardService _board;
@@ -46,6 +46,7 @@ namespace SushiPanic.Domain.Orders
             int tables = catalogue.Floor.Tables.Count;
             _orders = new Order?[tables];
             _nextArrivalUtc = new DateTime[tables];
+            _vipLeavesUtc = new DateTime[tables];
 
             // Staggered, so the first customers don't all walk in together.
             DateTime now = clock.UtcNow;
@@ -59,7 +60,7 @@ namespace SushiPanic.Domain.Orders
 
         public event Action<int, Order> OnCustomerArrived;
         public event Action<int, Order, int> OnOrderServed;
-        public event Action<int> OnOrderSkipped;
+        public event Action<int> OnCustomerLeft;
 
         public int TableCount => _orders.Length;
 
@@ -79,7 +80,23 @@ namespace SushiPanic.Domain.Orders
             return stored.HasValue;
         }
 
-        public bool CanServe(int table) => TryGetOrder(table, out Order order) && FindItems(order);
+        public bool CanServe(int table) => TryGetOrder(table, out Order order) && FindDishes(order);
+
+        public bool IsDishReady(int table, int dish)
+        {
+            if (!TryGetOrder(table, out Order order))
+            {
+                return false;
+            }
+
+            if (dish < 0 || dish >= order.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(dish), dish, "The order has no such dish.");
+            }
+
+            FindDishes(order);
+            return _dishCells[dish] != NoCell;
+        }
 
         public bool IsWanted(Item item)
         {
@@ -94,6 +111,19 @@ namespace SushiPanic.Domain.Orders
             return false;
         }
 
+        public bool TryGetTimeLeft(int table, out TimeSpan timeLeft)
+        {
+            if (!TryGetOrder(table, out Order order) || !order.IsVip)
+            {
+                timeLeft = TimeSpan.Zero;
+                return false;
+            }
+
+            TimeSpan left = _vipLeavesUtc[table] - _clock.UtcNow;
+            timeLeft = left > TimeSpan.Zero ? left : TimeSpan.Zero;
+            return true;
+        }
+
         public ServeOutcome Serve(int table)
         {
             if (!TryGetOrder(table, out Order order))
@@ -101,14 +131,14 @@ namespace SushiPanic.Domain.Orders
                 return ServeOutcome.NoCustomer;
             }
 
-            if (!FindItems(order))
+            if (!FindDishes(order))
             {
                 return ServeOutcome.MissingItems;
             }
 
-            for (int index = 0; index < order.Count; index++)
+            for (int dish = 0; dish < order.Count; dish++)
             {
-                _board.TakeForOrder(_orderCells[index], table);
+                _board.TakeForOrder(_dishCells[dish], new ServeDestination(table, dish));
             }
 
             _wallet.Add(order.Reward);
@@ -118,28 +148,29 @@ namespace SushiPanic.Domain.Orders
             return ServeOutcome.Served;
         }
 
-        public bool Skip(int table)
-        {
-            if (!TryGetOrder(table, out _))
-            {
-                return false;
-            }
-
-            FreeTable(table);
-            OnOrderSkipped?.Invoke(table);
-            return true;
-        }
-
         public void Tick()
         {
             DateTime now = _clock.UtcNow;
             for (int table = 0; table < _orders.Length; table++)
             {
-                if (!_orders[table].HasValue && now >= _nextArrivalUtc[table])
+                Order? seated = _orders[table];
+                if (seated.HasValue)
+                {
+                    if (seated.Value.IsVip && now >= _vipLeavesUtc[table])
+                    {
+                        FreeTable(table);
+                        OnCustomerLeft?.Invoke(table);
+                    }
+
+                    continue;
+                }
+
+                if (now >= _nextArrivalUtc[table])
                 {
                     Order order = _isFirstOrderPending ? FirstOrder() : NewOrder();
                     _isFirstOrderPending = false;
                     _orders[table] = order;
+                    _vipLeavesUtc[table] = now + order.Patience;
                     OnCustomerArrived?.Invoke(table, order);
                 }
             }
@@ -149,32 +180,39 @@ namespace SushiPanic.Domain.Orders
         {
             OnCustomerArrived = null;
             OnOrderServed = null;
-            OnOrderSkipped = null;
+            OnCustomerLeft = null;
         }
 
         private Order FirstOrder()
         {
-            Item item = _rules.FirstOrder;
-            return new Order(item, EconomyRules.OrderReward(item.Level));
+            Item dish = _rules.FirstOrder;
+            return Order.Single(dish, EconomyRules.OrderReward(dish.Level));
         }
 
+        // Each roll is drawn only once its rule applies, so the sequence of draws stays easy to script in tests.
         private Order NewOrder()
         {
-            Item first = RollItem();
+            VipRules vip = _rules.Vip;
+            if (_completedOrders >= vip.OrdersBefore && _random.NextInt(0, PercentTotal) < vip.ChancePercent)
+            {
+                Item wish = RollDish();
+                return Order.Vip(wish, Percent(EconomyRules.OrderReward(wish.Level), vip.RewardPercent), vip.Patience);
+            }
+
+            Item first = RollDish();
             bool asksForTwo = _completedOrders >= _rules.OrdersBeforePairs && _random.NextInt(0, PercentTotal) < _rules.PairChancePercent;
             if (!asksForTwo)
             {
-                return new Order(first, EconomyRules.OrderReward(first.Level));
+                return Order.Single(first, EconomyRules.OrderReward(first.Level));
             }
 
-            Item second = RollItem();
+            Item second = RollDish();
             int rewards = EconomyRules.OrderReward(first.Level) + EconomyRules.OrderReward(second.Level);
-            int reward = (int)Math.Round(rewards * _rules.PairRewardPercent / (double)PercentTotal, MidpointRounding.AwayFromZero);
-            return new Order(first, second, reward);
+            return Order.Pair(first, second, Percent(rewards, _rules.PairRewardPercent));
         }
 
         // Around the best dish discovered so far, but never behind a gate the player hasn't bought (spec §7).
-        private Item RollItem()
+        private Item RollDish()
         {
             int chain = RollChain();
             int offset = _rules.LevelOffset(_random.NextInt(0, PercentTotal));
@@ -206,29 +244,46 @@ namespace SushiPanic.Domain.Orders
             return count == 1 ? _openChains[0] : _openChains[_random.NextInt(0, count)];
         }
 
-        /// <summary>Finds a distinct cell for each item of the order, lowest cells first, into <see cref="_orderCells"/>.</summary>
-        private bool FindItems(Order order)
+        private static int Percent(int amount, int percent) =>
+            (int)Math.Round(amount * percent / (double)PercentTotal, MidpointRounding.AwayFromZero);
+
+        /// <summary>
+        /// Gives each dish of the order its own board cell, lowest cells first, into <see cref="_dishCells"/>
+        /// (<see cref="NoCell"/> when missing). True when every dish found one.
+        /// </summary>
+        private bool FindDishes(Order order)
         {
             IReadOnlyMergeBoard board = _board.Board;
-            for (int index = 0; index < order.Count; index++)
+            bool foundAll = true;
+            for (int dish = 0; dish < order.Count; dish++)
             {
-                _orderCells[index] = NoCell;
+                _dishCells[dish] = NoCell;
                 for (int cell = 0; cell < board.CellCount; cell++)
                 {
-                    if (board.TryGetItem(cell, out Item item) && item == order[index] && (index == 0 || cell != _orderCells[0]))
+                    if (board.TryGetItem(cell, out Item item) && item == order[dish] && !IsClaimed(cell, dish))
                     {
-                        _orderCells[index] = cell;
+                        _dishCells[dish] = cell;
                         break;
                     }
                 }
 
-                if (_orderCells[index] == NoCell)
+                foundAll &= _dishCells[dish] != NoCell;
+            }
+
+            return foundAll;
+        }
+
+        private bool IsClaimed(int cell, int byDishesBefore)
+        {
+            for (int dish = 0; dish < byDishesBefore; dish++)
+            {
+                if (_dishCells[dish] == cell)
                 {
-                    return false;
+                    return true;
                 }
             }
 
-            return true;
+            return false;
         }
 
         private void FreeTable(int table)

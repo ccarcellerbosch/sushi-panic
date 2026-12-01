@@ -43,7 +43,7 @@ namespace SushiPanic.Domain.Board
         public event Action<int, Item, int> OnItemSold;
         public event Action<int, Item> OnSaleUndone;
         public event Action<Item, int> OnDishDiscovered;
-        public event Action<int, Item, int> OnItemServed;
+        public event Action<int, Item, ServeDestination> OnItemServed;
 
         public void Initialize()
         {
@@ -139,11 +139,11 @@ namespace SushiPanic.Domain.Board
             return true;
         }
 
-        public Item TakeForOrder(int cell, int table)
+        public Item TakeForOrder(int cell, ServeDestination destination)
         {
             Item item = ItemIn(cell);
             _board.Remove(cell);
-            OnItemServed?.Invoke(cell, item, table);
+            OnItemServed?.Invoke(cell, item, destination);
             return item;
         }
 

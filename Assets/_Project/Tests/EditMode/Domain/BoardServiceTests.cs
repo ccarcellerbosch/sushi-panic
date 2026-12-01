@@ -327,19 +327,19 @@ namespace SushiPanic.Tests.EditMode.Domain
         [Test]
         public void TakeForOrder_RemovesTheItem_AndSaysWhereItGoes()
         {
-            var served = new List<(int, Item, int)>();
-            _game.Board.OnItemServed += (cell, item, table) => served.Add((cell, item, table));
+            var served = new List<(int, Item, int, int)>();
+            _game.Board.OnItemServed += (cell, item, destination) => served.Add((cell, item, destination.Table, destination.Dish));
             _game.Place(4, Sushi, 2);
 
-            Assert.That(_game.Board.TakeForOrder(4, table: 1), Is.EqualTo(new Item(Sushi, 2)));
+            Assert.That(_game.Board.TakeForOrder(4, new ServeDestination(1, 1)), Is.EqualTo(new Item(Sushi, 2)));
             Assert.That(_game.Grid.TryGetItem(4, out _), Is.False);
-            Assert.That(served, Is.EqualTo(new[] { (4, new Item(Sushi, 2), 1) }));
+            Assert.That(served, Is.EqualTo(new[] { (4, new Item(Sushi, 2), 1, 1) }));
         }
 
         [Test]
         public void TakeForOrder_FromAnEmptyCell_Throws()
         {
-            Assert.Throws<ArgumentException>(() => _game.Board.TakeForOrder(4, table: 0));
+            Assert.Throws<ArgumentException>(() => _game.Board.TakeForOrder(4, new ServeDestination(0, 0)));
         }
 
         [Test]

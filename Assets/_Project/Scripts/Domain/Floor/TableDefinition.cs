@@ -1,15 +1,24 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace SushiPanic.Domain.Floor
 {
-    /// <summary>A dining table: the cells it covers and the walkable cell where its one customer sits (spec §7).</summary>
+    /// <summary>
+    /// A dining table: the cells it covers and the walkable cells where its customers sit, one per dish of an order
+    /// (spec §7). Seat 0 takes the first dish.
+    /// </summary>
     public sealed class TableDefinition
     {
-        public TableDefinition(FloorRect footprint, FloorCell seat)
+        private readonly FloorCell[] _seats;
+
+        public TableDefinition(FloorRect footprint, IEnumerable<FloorCell> seats)
         {
             Footprint = footprint;
-            Seat = seat;
+            _seats = seats?.ToArray() ?? throw new ArgumentNullException(nameof(seats));
         }
 
         public FloorRect Footprint { get; }
-        public FloorCell Seat { get; }
+        public IReadOnlyList<FloorCell> Seats => _seats;
     }
 }

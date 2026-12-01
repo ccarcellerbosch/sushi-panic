@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using SushiPanic.Domain.Board;
@@ -146,16 +147,73 @@ namespace SushiPanic.Tests.EditMode.Domain
         }
 
         [Test]
-        public void SkippedOrders_DontCountTowardTwoItemOrders()
+        public void AfterSomeOrders_AVipMayComeAlone_AndPaysTriple()
         {
-            // Only one draw is scripted: a pair roll would fail the test.
-            StartOneTable(new ScriptedRandom(40), ordersBeforePairs: 1);
-            AdvanceAndTick(DelaySeconds);
-            _game.Orders.Skip(Table);
+            // The first draw calls a VIP, the second keeps level 2.
+            StartAfterTheTutorialOrder(new ScriptedRandom(0, 40), vip: SpecCatalogue.Vip(ordersBefore: 1));
 
             AdvanceAndTick(DelaySeconds);
 
-            Assert.That(OrderAt(Table).Count, Is.EqualTo(1));
+            Order order = OrderAt(Table);
+            Assert.That(order.IsVip, Is.True);
+            Assert.That(order.Count, Is.EqualTo(1));
+            Assert.That(order.Reward, Is.EqualTo(51), "17 x 3");
+            Assert.That(_game.Orders.TryGetTimeLeft(Table, out TimeSpan timeLeft), Is.True);
+            Assert.That(timeLeft, Is.EqualTo(SpecCatalogue.VipPatience));
+        }
+
+        [Test]
+        public void AFailedVipRoll_BringsAnOrdinaryCustomer()
+        {
+            StartAfterTheTutorialOrder(new ScriptedRandom(15, 40), vip: SpecCatalogue.Vip(ordersBefore: 1));
+
+            AdvanceAndTick(DelaySeconds);
+
+            Assert.That(OrderAt(Table).IsVip, Is.False);
+            Assert.That(_game.Orders.TryGetTimeLeft(Table, out _), Is.False);
+        }
+
+        [Test]
+        public void AVipWhoRunsOutOfTime_LeavesWithoutPaying()
+        {
+            StartAfterTheTutorialOrder(new ScriptedRandom(0, 40), vip: SpecCatalogue.Vip(ordersBefore: 1));
+            AdvanceAndTick(DelaySeconds);
+            _game.Place(0, Sushi, 2);
+
+            AdvanceAndTick(SpecCatalogue.VipPatience.TotalSeconds - 0.1);
+            Assert.That(_game.Orders.TryGetOrder(Table, out _), Is.True);
+
+            AdvanceAndTick(0.1);
+            Assert.That(_game.Orders.TryGetOrder(Table, out _), Is.False);
+            Assert.That(_game.Wallet.Coins, Is.Zero);
+            Assert.That(_game.ItemAt(0), Is.EqualTo(new Item(Sushi, 2)), "the dish stays on the board");
+            Assert.That(_events, Is.EqualTo(new[] { "arrived 0", "left 0" }));
+        }
+
+        [Test]
+        public void AVipServedInTime_PaysTheVipReward()
+        {
+            StartAfterTheTutorialOrder(new ScriptedRandom(0, 40), vip: SpecCatalogue.Vip(ordersBefore: 1));
+            AdvanceAndTick(DelaySeconds);
+            _game.Place(0, Sushi, 2);
+            AdvanceAndTick(SpecCatalogue.VipPatience.TotalSeconds - 1);
+
+            Assert.That(_game.Orders.Serve(Table), Is.EqualTo(ServeOutcome.Served));
+            Assert.That(_game.Wallet.Coins, Is.EqualTo(51));
+        }
+
+        [Test]
+        public void EachDish_IsReadyOnItsOwn()
+        {
+            StartAfterTheTutorialOrder(new ScriptedRandom(40, 0, 40), ordersBeforePairs: 1);
+            AdvanceAndTick(DelaySeconds);
+
+            _game.Place(4, Sushi, 2);
+            Assert.That(_game.Orders.IsDishReady(Table, 0), Is.True);
+            Assert.That(_game.Orders.IsDishReady(Table, 1), Is.False, "the same dish twice needs two of them");
+
+            _game.Place(9, Sushi, 2);
+            Assert.That(_game.Orders.IsDishReady(Table, 1), Is.True);
         }
 
         [Test]
@@ -173,7 +231,7 @@ namespace SushiPanic.Tests.EditMode.Domain
             Assert.That(_game.ItemAt(8), Is.EqualTo(new Item(Sushi, 2)));
             Assert.That(_game.Wallet.Coins, Is.EqualTo(coins + 17));
             Assert.That(_game.Orders.TryGetOrder(Table, out _), Is.False);
-            Assert.That(_events, Is.EqualTo(new[] { "arrived 0", "item 3 to table 0", "served 0 for 17" }));
+            Assert.That(_events, Is.EqualTo(new[] { "arrived 0", "item 3 to table 0 dish 0", "served 0 for 17" }));
         }
 
         [Test]
@@ -221,26 +279,25 @@ namespace SushiPanic.Tests.EditMode.Domain
         }
 
         [Test]
-        public void AnEmptyTable_CanBeNeitherServedNorSkipped()
+        public void AnEmptyTable_HasNothingToServe()
         {
             StartOneTable();
 
             Assert.That(_game.Orders.Serve(Table), Is.EqualTo(ServeOutcome.NoCustomer));
-            Assert.That(_game.Orders.Skip(Table), Is.False);
             Assert.That(_game.Orders.CanServe(Table), Is.False);
+            Assert.That(_game.Orders.IsDishReady(Table, 0), Is.False);
+            Assert.That(_game.Orders.TryGetTimeLeft(Table, out _), Is.False);
         }
 
         [Test]
-        public void Skipping_FreesTheTable_WithoutPaying()
+        public void OrdinaryCustomers_WaitForever()
         {
             StartOneTable();
             AdvanceAndTick(DelaySeconds);
 
-            Assert.That(_game.Orders.Skip(Table), Is.True);
+            AdvanceAndTick(3600);
 
-            Assert.That(_game.Orders.TryGetOrder(Table, out _), Is.False);
-            Assert.That(_game.Wallet.Coins, Is.Zero);
-            Assert.That(_events, Is.EqualTo(new[] { "arrived 0", "skipped 0" }));
+            Assert.That(_game.Orders.TryGetOrder(Table, out _), Is.True);
         }
 
         [Test]
@@ -279,9 +336,9 @@ namespace SushiPanic.Tests.EditMode.Domain
             });
         }
 
-        private void StartOneTable(IRandom orderRandom = null, int ordersBeforePairs = 5, bool listen = true)
+        private void StartOneTable(IRandom orderRandom = null, int ordersBeforePairs = 5, bool listen = true, VipRules vip = null)
         {
-            GameCatalogue catalogue = SpecCatalogue.Create(SpecCatalogue.OneTableFloor(), SpecCatalogue.Orders(ordersBeforePairs));
+            GameCatalogue catalogue = SpecCatalogue.Create(SpecCatalogue.OneTableFloor(), SpecCatalogue.Orders(ordersBeforePairs, vip));
             _game = new DomainHarness(orderRandom: orderRandom, catalogue: catalogue);
             if (listen)
             {
@@ -290,9 +347,9 @@ namespace SushiPanic.Tests.EditMode.Domain
         }
 
         /// <summary>Serves the scripted first order, so the next customer gets a generated one.</summary>
-        private void StartAfterTheTutorialOrder(IRandom orderRandom, int ordersBeforePairs = 5)
+        private void StartAfterTheTutorialOrder(IRandom orderRandom, int ordersBeforePairs = 5, VipRules vip = null)
         {
-            StartOneTable(orderRandom, ordersBeforePairs);
+            StartOneTable(orderRandom, ordersBeforePairs, vip: vip);
             AdvanceAndTick(DelaySeconds);
             _game.Place(0, Sushi, 2);
             _game.Orders.Serve(Table);
@@ -304,8 +361,9 @@ namespace SushiPanic.Tests.EditMode.Domain
         {
             _game.Orders.OnCustomerArrived += (table, order) => _events.Add($"arrived {table}");
             _game.Orders.OnOrderServed += (table, order, coins) => _events.Add($"served {table} for {coins}");
-            _game.Orders.OnOrderSkipped += table => _events.Add($"skipped {table}");
-            _game.Board.OnItemServed += (cell, item, table) => _events.Add($"item {cell} to table {table}");
+            _game.Orders.OnCustomerLeft += table => _events.Add($"left {table}");
+            _game.Board.OnItemServed += (cell, item, destination) =>
+                _events.Add($"item {cell} to table {destination.Table} dish {destination.Dish}");
         }
 
         // A spawn counts as a discovery; Grid.Place would not.

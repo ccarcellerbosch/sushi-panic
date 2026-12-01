@@ -119,17 +119,24 @@ Levels 9–15 exist in data and show as silhouettes in the station panel, but th
 
 ## 7. Customers and orders
 
-- One customer per table. The restaurant starts with **2 tables**; the shop sells up to 2 more.
-- An empty table gets a new customer after about 4 s. Customers walk on the floor grid (§9), sit down and show an order bubble.
-- An order asks for 1 item. After 5 completed orders, 25 % of orders ask for 2 items (×1.2 reward).
+- One group of customers per table, **one cat per dish**. The restaurant starts with **2 tables** of 2 seats each (one in front, one behind); the shop sells up to 2 more tables.
+- An empty table gets new customers after about 4 s. They walk on the floor grid (§9) and sit down. The order belongs to the table: once the whole group is seated, a bubble above the table shows every dish of it.
+- An order asks for 1 dish. After 5 completed orders, 25 % of orders ask for 2 dishes (×1.2 reward), so two cats come in.
 - The requested level depends on the best level discovered in that chain:
   - best − 1: 40 %
   - best: 45 %
   - best + 1: 15 %
 
   The result is clamped to [2, highest level reachable without buying a new gate].
-- **Serving:** the order card at the top of the screen shows a **Serve** button when a matching item is on the board, and matching items get a badge on the board. On Serve, the item flies to the cat; the cat eats, pays and leaves.
-- **Cozy rules:** no patience timer and no failure. Tapping a customer lets you skip their order with no penalty.
+- **Serving happens at the table, not in a HUD.**
+  - The table's bubble shows a tick on each dish once it is on the board, and wanted dishes get a badge on the board.
+  - Once every dish is on the board, the bubble changes colour.
+  - Tapping it then serves the table: each dish flies to its cat, and the cats eat, pay and leave.
+  - Tapping it earlier shows the toast "Some dishes are missing!".
+- **Cozy rules:** no failure, and ordinary customers wait forever. Tapping a cat does nothing.
+- **VIP customers:** after 3 completed orders, a customer has a 15 % chance to be a VIP.
+  - A VIP wears sunglasses, sits facing the player, orders one dish and pays **×3**.
+  - A VIP only waits 45 s, shown as a bar in the table's bubble. If the time runs out it leaves, with no penalty.
 - The first order is scripted for the tutorial: a Sashimi Trio (Sushi level 2), the first merge the player makes.
 
 **Values**
@@ -359,7 +366,13 @@ Approved on 2026-11-27:
 2. The second station is **Noodle**, unlocked for 150 coins.
 3. Gates at levels 3, 6, 9 and 12, with the costs in §6.
 4. Night diorama look (§11).
-5. No timers or failure; orders can be skipped.
+5. No failure. Ordinary customers have no timer and orders are never skipped; only VIPs leave when their time runs out (decided 2026-12-01, see 9).
 6. In-house Feel module instead of DOTween.
 7. Cats move on the floor grid with A*, not NavMesh.
 8. Unity 6000.0.63f1.
+
+Decided on 2026-12-01, after playing M5 on device:
+
+9. Orders live in a bubble above their table, not on HUD cards: the order belongs to the table, not to each cat. Tapping a ready bubble serves the table. Tapping a cat no longer skips its order.
+10. One cat per dish: a two-dish order brings two customers to the table.
+11. VIP customers with sunglasses and a timer pay ×3; letting one leave costs nothing.

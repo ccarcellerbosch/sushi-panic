@@ -80,6 +80,11 @@ namespace SushiPanic.Tests.EditMode
             OrderTable orders = _catalogue.Orders;
 
             Assert.That(_catalogue.Floor.Tables.Count, Is.EqualTo(2), "two tables at the start (spec §7)");
+            Assert.That(_catalogue.Floor.Tables.Select(table => table.Seats.Count), Is.All.EqualTo(2), "one seat per dish");
+            Assert.That(orders.Vip.OrdersBefore, Is.EqualTo(3));
+            Assert.That(orders.Vip.ChancePercent, Is.EqualTo(15));
+            Assert.That(orders.Vip.RewardPercent, Is.EqualTo(300));
+            Assert.That(orders.Vip.Patience, Is.EqualTo(TimeSpan.FromSeconds(45)));
             Assert.That(orders.ArrivalDelay, Is.EqualTo(TimeSpan.FromSeconds(4)));
             Assert.That(orders.MinLevel, Is.EqualTo(2));
             Assert.That(orders.OrdersBeforePairs, Is.EqualTo(5));
