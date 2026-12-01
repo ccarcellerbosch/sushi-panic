@@ -16,11 +16,11 @@ namespace SushiPanic.Editor
     {
         private static readonly Vector2 ReferenceResolution = new Vector2(1080f, 2400f);
         private static readonly Color Backdrop = new Color(0.05f, 0.07f, 0.14f, 0.65f);
-        private static readonly Color Paper = new Color32(247, 236, 214, 255);
-        private static readonly Color Ink = new Color32(74, 44, 32, 255);
-        private static readonly Color Vermilion = new Color32(217, 71, 58, 255);
-        private static readonly Color Wood = new Color32(150, 112, 84, 255);
-        private static readonly Color Mustard = new Color32(232, 178, 58, 255);
+        internal static readonly Color Paper = new Color32(247, 236, 214, 255);
+        internal static readonly Color Ink = new Color32(74, 44, 32, 255);
+        internal static readonly Color Vermilion = new Color32(217, 71, 58, 255);
+        internal static readonly Color Wood = new Color32(150, 112, 84, 255);
+        internal static readonly Color Mustard = new Color32(232, 178, 58, 255);
 
         // Built-in rounded sprite; a lower multiplier makes the corners rounder.
         private const string RoundedSpritePath = "UI/Skin/UISprite.psd";
@@ -97,9 +97,10 @@ namespace SushiPanic.Editor
             RectTransform root = Rect("Undo Toast", parent);
             Stretch(root);
 
-            // Near the top: the board fills the bottom of the screen, where a toast would hide the front row.
+            // Under the HUD and the order cards: the board fills the bottom of the screen, where a toast would hide
+            // the front row.
             RectTransform panel = Card("Panel", root, Paper);
-            Place(panel, new Vector2(0.5f, 1f), new Vector2(0f, -430f), new Vector2(720f, 150f));
+            Place(panel, new Vector2(0.5f, 1f), new Vector2(0f, -480f), new Vector2(720f, 150f));
 
             TMP_Text message = Text("Message", panel, 40f, Ink, FontStyles.Bold);
             message.alignment = TextAlignmentOptions.MidlineLeft;
@@ -126,7 +127,7 @@ namespace SushiPanic.Editor
             return view;
         }
 
-        private static RectTransform Card(string name, Transform parent, Color color)
+        internal static RectTransform Card(string name, Transform parent, Color color)
         {
             RectTransform rect = Rect(name, parent);
             Image image = rect.gameObject.AddComponent<Image>();
@@ -137,7 +138,7 @@ namespace SushiPanic.Editor
             return rect;
         }
 
-        private static Button Button(string name, Transform parent, Color color, out TMP_Text label)
+        internal static Button Button(string name, Transform parent, Color color, out TMP_Text label)
         {
             RectTransform rect = Card(name, parent, color);
             var button = rect.gameObject.AddComponent<Button>();
@@ -148,7 +149,7 @@ namespace SushiPanic.Editor
             return button;
         }
 
-        private static TMP_Text Text(string name, Transform parent, float size, Color color, FontStyles style)
+        internal static TMP_Text Text(string name, Transform parent, float size, Color color, FontStyles style)
         {
             RectTransform rect = Rect(name, parent);
             var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
@@ -161,14 +162,14 @@ namespace SushiPanic.Editor
             return text;
         }
 
-        private static RectTransform Rect(string name, Transform parent)
+        internal static RectTransform Rect(string name, Transform parent)
         {
             var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
             rect.SetParent(parent, false);
             return rect;
         }
 
-        private static void Stretch(RectTransform rect)
+        internal static void Stretch(RectTransform rect)
         {
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
@@ -177,7 +178,7 @@ namespace SushiPanic.Editor
         }
 
         /// <summary>Anchors and pivots at the same point of the parent, then offsets and sizes from there.</summary>
-        private static void Place(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size)
+        internal static void Place(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size)
         {
             rect.anchorMin = anchor;
             rect.anchorMax = anchor;

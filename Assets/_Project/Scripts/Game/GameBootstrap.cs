@@ -4,7 +4,9 @@ using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
 using SushiPanic.Domain.Core;
 using SushiPanic.Domain.Economy;
+using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Gates;
+using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Stations;
 using SushiPanic.Game.Board;
@@ -104,6 +106,8 @@ namespace SushiPanic.Game
             ServiceLocator.Register<IBoardService>(
                 new BoardService(catalogue, new MergeBoard(catalogue.BoardColumns, catalogue.BoardRows), clock));
             ServiceLocator.Register<IStationService>(new StationService(catalogue, clock, random));
+            ServiceLocator.Register<IFloorService>(new FloorService(catalogue.Floor));
+            ServiceLocator.Register<IOrderService>(new OrderService(catalogue, clock, random));
             ServiceLocator.InitializeAll();
         }
 

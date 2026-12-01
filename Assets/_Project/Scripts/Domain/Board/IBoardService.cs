@@ -30,6 +30,12 @@ namespace SushiPanic.Domain.Board
         /// <summary>A dish appeared for the first time and paid its bonus. Args: item, bonus coins.</summary>
         event Action<Item, int> OnDishDiscovered;
 
+        /// <summary>An item left the board for a customer. Args: cell, item, the table it goes to.</summary>
+        event Action<int, Item, int> OnItemServed;
+
+        /// <summary>The highest level of the chain that has appeared on the board, or 0 before the first.</summary>
+        int BestDiscoveredLevel(int chain);
+
         /// <summary>Places a new item in the empty cell closest to <paramref name="origin"/>. False when the board is full.</summary>
         bool TrySpawn(Item item, BoardPoint origin, out int cell);
 
@@ -50,5 +56,8 @@ namespace SushiPanic.Domain.Board
         /// if the cell has been filled, or if the coins have been spent.
         /// </summary>
         bool TryUndoLastSale();
+
+        /// <summary>Takes an item off the board for an order. The orders own the rule; this only moves the item.</summary>
+        Item TakeForOrder(int cell, int table);
     }
 }

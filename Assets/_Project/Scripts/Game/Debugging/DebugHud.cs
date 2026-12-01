@@ -107,8 +107,9 @@ namespace SushiPanic.Game.Debugging
             Stretch(safeArea);
             safeArea.gameObject.AddComponent<SafeAreaFitter>();
 
+            // At the bottom, under the board, so it never covers the HUD and the order cards at the top.
             RectTransform panel = CreateRect("Stats", safeArea);
-            SetTopLeft(panel, new Vector2(24f, -24f), new Vector2(700f, 200f));
+            SetBottomLeft(panel, new Vector2(24f, 24f), new Vector2(700f, 200f));
             var background = panel.gameObject.AddComponent<Image>();
             background.color = PanelColor;
             background.raycastTarget = false;
@@ -116,18 +117,18 @@ namespace SushiPanic.Game.Debugging
             _stats = CreateText(panel, 30f, TextAlignmentOptions.Left);
             Stretch(_stats.rectTransform, padding: 16f);
 
-            CreateButton(safeArea, "Reset view", new Vector2(24f, -242f), ResetCamera);
-            CreateButton(safeArea, "+100 coins", new Vector2(344f, -242f), AddCoins);
+            CreateButton(safeArea, "Reset view", new Vector2(744f, 140f), ResetCamera);
+            CreateButton(safeArea, "+100 coins", new Vector2(744f, 24f), AddCoins);
         }
 
         private void ResetCamera() => _cameraRig.ResetView(animate: true);
 
         private void AddCoins() => _wallet.Value.Add(CheatCoins);
 
-        private static void CreateButton(RectTransform parent, string label, Vector2 topLeft, UnityAction onClick)
+        private static void CreateButton(RectTransform parent, string label, Vector2 bottomLeft, UnityAction onClick)
         {
             RectTransform rect = CreateRect(label, parent);
-            SetTopLeft(rect, topLeft, new Vector2(300f, 84f));
+            SetBottomLeft(rect, bottomLeft, new Vector2(300f, 84f));
 
             var image = rect.gameObject.AddComponent<Image>();
             image.color = ButtonColor;
@@ -168,11 +169,11 @@ namespace SushiPanic.Game.Debugging
             rect.offsetMax = new Vector2(-padding, -padding);
         }
 
-        private static void SetTopLeft(RectTransform rect, Vector2 position, Vector2 size)
+        private static void SetBottomLeft(RectTransform rect, Vector2 position, Vector2 size)
         {
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.zero;
+            rect.pivot = Vector2.zero;
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
         }

@@ -3,7 +3,9 @@ using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
 using SushiPanic.Domain.Core;
 using SushiPanic.Domain.Economy;
+using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Gates;
+using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Stations;
 
@@ -17,20 +19,27 @@ namespace SushiPanic.Tests.EditMode.Domain
     {
         public static readonly DateTime Start = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
-        public DomainHarness(IRandom random = null)
+        /// <param name="random">Draws of the stations.</param>
+        /// <param name="orderRandom">Draws of the orders, apart so a scripted test of one isn't shifted by the other.</param>
+        /// <param name="catalogue">Replaces the spec catalogue.</param>
+        public DomainHarness(IRandom random = null, IRandom orderRandom = null, GameCatalogue catalogue = null)
         {
-            Catalogue = SpecCatalogue.Create();
+            Catalogue = catalogue ?? SpecCatalogue.Create();
             Clock = new FakeClock(Start);
             Grid = new MergeBoard(Catalogue.BoardColumns, Catalogue.BoardRows);
             Wallet = new WalletService();
             Gates = new GateService(Catalogue.Chains);
             Board = new BoardService(Catalogue, Grid, Clock);
             Stations = new StationService(Catalogue, Clock, random ?? new Pcg32Random(2026UL));
+            Floor = new FloorService(Catalogue.Floor);
+            Orders = new OrderService(Catalogue, Clock, orderRandom ?? new Pcg32Random(2027UL));
 
             ServiceLocator.Register<IWalletService>(Wallet);
             ServiceLocator.Register<IGateService>(Gates);
             ServiceLocator.Register<IBoardService>(Board);
             ServiceLocator.Register<IStationService>(Stations);
+            ServiceLocator.Register<IFloorService>(Floor);
+            ServiceLocator.Register<IOrderService>(Orders);
             ServiceLocator.InitializeAll();
         }
 
@@ -44,6 +53,8 @@ namespace SushiPanic.Tests.EditMode.Domain
         public GateService Gates { get; }
         public BoardService Board { get; }
         public StationService Stations { get; }
+        public FloorService Floor { get; }
+        public OrderService Orders { get; }
 
         public void Place(int cell, int chain, int level) => Grid.Place(cell, new Item(chain, level));
 

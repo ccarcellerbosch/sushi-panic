@@ -34,6 +34,8 @@ namespace SushiPanic.Game.Feedback
         [SerializeField, Range(0.1f, 1f)] private float _mergePopStartScale = 0.55f;
         [SerializeField] private SpringTuning _mergePop = new SpringTuning(5f, 0.3f);
         [SerializeField] private ArcTuning _sellArc = new ArcTuning(0.6f, 0.3f, EaseKind.OutQuad);
+        [Tooltip("A served item flies from the board to the customer.")]
+        [SerializeField] private ArcTuning _serveArc = new ArcTuning(0.9f, 0.45f, EaseKind.OutQuad);
 
         [Header("Hints and refusals")]
         [Tooltip("Scale punch on items that would merge with the one just picked.")]
@@ -59,6 +61,7 @@ namespace SushiPanic.Game.Feedback
         public float MergePopStartScale => _mergePopStartScale;
         public SpringTuning MergePop => _mergePop;
         public ArcTuning SellArc => _sellArc;
+        public ArcTuning ServeArc => _serveArc;
         public float MatchPulseImpulse => _matchPulseImpulse;
         public float HoverWobbleImpulse => _hoverWobbleImpulse;
         public ShakeTuning No => _no;

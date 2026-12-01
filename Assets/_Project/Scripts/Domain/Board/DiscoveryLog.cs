@@ -4,7 +4,10 @@ using SushiPanic.Domain.Catalogue;
 
 namespace SushiPanic.Domain.Board
 {
-    /// <summary>Which dishes have appeared on the board at least once, for the "New dish!" bonus (spec §4).</summary>
+    /// <summary>
+    /// Which dishes have appeared on the board at least once: for the "New dish!" bonus (spec §4) and for the level
+    /// customers ask for (spec §7).
+    /// </summary>
     internal sealed class DiscoveryLog
     {
         private readonly bool[][] _seenByChain;
@@ -25,6 +28,21 @@ namespace SushiPanic.Domain.Board
 
             seen[item.Level - 1] = true;
             return true;
+        }
+
+        /// <summary>The highest level of the chain seen so far, or 0 before the first.</summary>
+        public int BestLevel(int chain)
+        {
+            bool[] seen = _seenByChain[chain];
+            for (int level = seen.Length; level > 0; level--)
+            {
+                if (seen[level - 1])
+                {
+                    return level;
+                }
+            }
+
+            return 0;
         }
     }
 }

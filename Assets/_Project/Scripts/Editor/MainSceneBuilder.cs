@@ -5,6 +5,7 @@ using SushiPanic.Game;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
 using SushiPanic.Game.Debugging;
+using SushiPanic.Game.Dining;
 using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
 using SushiPanic.Game.Interaction;
@@ -34,13 +35,12 @@ namespace SushiPanic.Editor
     {
         public const string ScenePath = "Assets/_Project/Scenes/Main.unity";
 
-        private const string RulesSettingsPath = "Assets/_Project/Settings/RulesSettings.asset";
+        public const string RulesSettingsPath = "Assets/_Project/Settings/RulesSettings.asset";
         private const string GestureSettingsPath = "Assets/_Project/Settings/GestureSettings.asset";
         private const string FeelConfigPath = "Assets/_Project/Settings/FeelConfig.asset";
         private const float WallHeight = 2.4f;
         private const float WallThickness = 0.2f;
-        private const float DoorwayMinZ = 2.4f;
-        private const float DoorwayMaxZ = 3.6f;
+        private const float DoorwayWidth = 1.2f;
 
         private static readonly Vector2 FloorSize = new Vector2(7.2f, 9.6f);
         private static readonly Color NightBackground = new Color32(20, 26, 46, 255);
@@ -56,12 +56,17 @@ namespace SushiPanic.Editor
             var feel = EditorAssets.GetOrCreateAsset<FeelConfig>(FeelConfigPath);
             GameCatalogue rules = rulesSettings.ToCatalogue();
 
+            // Saved with the scene, so the shipped asset holds every field, including ones added since it was created.
+            EditorUtility.SetDirty(rulesSettings);
+
             ConfigureLighting();
             Camera camera = CreateCamera();
             var cameraRig = new GameObject("Camera Rig").AddComponent<CameraRig>();
             CreateKeyLight();
-            CreateEnvironment(palette);
-            CreateDiningArea(palette);
+
+            DiningFloor floor = DiningBuilder.CreateFloor(rules.Floor);
+            CreateEnvironment(palette, doorwayZ: floor.CellCenter(rules.Floor.Entrance).z);
+            DiningBuilder.CreateTables(rules.Floor, floor, palette);
 
             BoardGrid board = GameplayBuilder.CreateBoard(rules, palette);
 
@@ -71,11 +76,17 @@ namespace SushiPanic.Editor
             GameplayBuilder.CreateStations(rules, board, palette, feel, camera);
             SellBinView sellBin = GameplayBuilder.CreateSellBin(palette, feel);
             DishCatalogue dishes = GameplayBuilder.CreateDishCatalogue(rules);
+            CustomerView customer = CatPrefabBuilder.Build(palette.Furs[0], palette.CatEyes, palette.Bubble);
+            DiningView dining = DiningBuilder.CreateView(floor, customer, dishes, feel, camera, palette.Furs);
 
+            // Later siblings draw on top: the gate prompt covers everything else.
             RectTransform ui = UiBuilder.CreateCanvas();
+            HudBuilder.BuildCoinCounter(ui, feel);
+            HudBuilder.BuildOrderCards(ui, rules.Floor.Tables.Count, dishes);
             UiBuilder.BuildUndoToast(ui);
             GatePromptView gatePrompt = UiBuilder.BuildGatePrompt(ui, dishes, feel);
-            GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dishes, feel, camera);
+            GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dining, dishes, feel, camera, palette);
+            new GameObject("Rules Ticker").AddComponent<RulesTicker>();
 
             EventSystem eventSystem = CreateEventSystem();
             var pointerInput = new GameObject("Pointer Input").AddComponent<PointerInput>();
@@ -152,8 +163,11 @@ namespace SushiPanic.Editor
             go.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
         }
 
-        private static void CreateEnvironment(GreyboxPalette palette)
+        /// <param name="doorwayZ">Middle of the doorway in the right wall, in front of the floor plan's entrance.</param>
+        private static void CreateEnvironment(GreyboxPalette palette, float doorwayZ)
         {
+            float doorwayMinZ = doorwayZ - DoorwayWidth * 0.5f;
+            float doorwayMaxZ = doorwayZ + DoorwayWidth * 0.5f;
             Transform root = Group("Environment");
             float halfX = FloorSize.x * 0.5f;
             float halfZ = FloorSize.y * 0.5f;
@@ -167,31 +181,14 @@ namespace SushiPanic.Editor
                 new Vector3(FloorSize.x + WallThickness * 2f, WallHeight, WallThickness), palette.Wall);
 
             float rightX = halfX + WallThickness * 0.5f;
-            float frontLength = DoorwayMinZ + halfZ;
-            float backLength = halfZ - DoorwayMaxZ;
+            float frontLength = doorwayMinZ + halfZ;
+            float backLength = halfZ - doorwayMaxZ;
             Box("Right Wall", root, new Vector3(rightX, wallY, -halfZ + frontLength * 0.5f),
                 new Vector3(WallThickness, WallHeight, frontLength), palette.Wall);
-            Box("Right Wall (Back)", root, new Vector3(rightX, wallY, DoorwayMaxZ + backLength * 0.5f),
+            Box("Right Wall (Back)", root, new Vector3(rightX, wallY, doorwayMaxZ + backLength * 0.5f),
                 new Vector3(WallThickness, WallHeight, backLength), palette.Wall);
-            Box("Doorway Lintel", root, new Vector3(rightX, WallHeight - 0.25f, (DoorwayMinZ + DoorwayMaxZ) * 0.5f),
-                new Vector3(WallThickness, 0.5f, DoorwayMaxZ - DoorwayMinZ), palette.Wall);
-        }
-
-        private static void CreateDiningArea(GreyboxPalette palette)
-        {
-            Transform root = Group("Dining Area");
-            CreateTable("Table A", root, new Vector3(-1.4f, 0f, 2.8f), palette);
-            CreateTable("Table B", root, new Vector3(1.4f, 0f, 2.8f), palette);
-        }
-
-        private static void CreateTable(string name, Transform parent, Vector3 position, GreyboxPalette palette)
-        {
-            Transform table = Group(name, parent);
-            table.localPosition = position;
-            Box("Top", table, new Vector3(0f, 0.7f, 0f), new Vector3(1f, 0.08f, 1f), palette.TableWood);
-            Box("Leg", table, new Vector3(0f, 0.33f, 0f), new Vector3(0.16f, 0.66f, 0.16f), palette.TableWood);
-            Cylinder("Stool Front", table, new Vector3(0f, 0.22f, -0.8f), 0.44f, 0.44f, palette.Cushion);
-            Cylinder("Stool Back", table, new Vector3(0f, 0.22f, 0.8f), 0.44f, 0.44f, palette.Cushion);
+            Box("Doorway Lintel", root, new Vector3(rightX, WallHeight - 0.25f, doorwayZ),
+                new Vector3(WallThickness, 0.5f, DoorwayWidth), palette.Wall);
         }
 
         private static EventSystem CreateEventSystem()

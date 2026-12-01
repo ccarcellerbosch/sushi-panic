@@ -1,6 +1,9 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
+using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Orders;
 using SushiPanic.Game.Rules;
 using UnityEditor;
 
@@ -69,6 +72,22 @@ namespace SushiPanic.Tests.EditMode
         public void SushiIsFree_AndNoodleCosts150()
         {
             Assert.That(_catalogue.Stations.Select(station => station.UnlockCost), Is.EqualTo(new[] { 0, 150 }));
+        }
+
+        [Test]
+        public void ShippedFloorAndOrders_FollowTheSpec()
+        {
+            OrderTable orders = _catalogue.Orders;
+
+            Assert.That(_catalogue.Floor.Tables.Count, Is.EqualTo(2), "two tables at the start (spec §7)");
+            Assert.That(orders.ArrivalDelay, Is.EqualTo(TimeSpan.FromSeconds(4)));
+            Assert.That(orders.MinLevel, Is.EqualTo(2));
+            Assert.That(orders.OrdersBeforePairs, Is.EqualTo(5));
+            Assert.That(orders.PairChancePercent, Is.EqualTo(25));
+            Assert.That(orders.PairRewardPercent, Is.EqualTo(120));
+            Assert.That(orders.FirstOrder, Is.EqualTo(new Item(0, 2)));
+            Assert.That(new[] { orders.LevelOffset(39), orders.LevelOffset(40), orders.LevelOffset(84), orders.LevelOffset(85) },
+                Is.EqualTo(new[] { -1, 0, 0, 1 }), "40 % below, 45 % at, 15 % above the best dish");
         }
     }
 }

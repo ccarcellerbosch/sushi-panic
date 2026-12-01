@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Floor;
+using SushiPanic.Domain.Orders;
 using UnityEngine;
 
 namespace SushiPanic.Game.Rules
@@ -53,6 +55,35 @@ namespace SushiPanic.Game.Rules
         [SerializeField] private int[] _quantityCosts = { 60, 140, 320, 700 };
         [SerializeField] private int[] _qualityCosts = { 100, 250, 600, 1400 };
 
+        [Header("Floor (spec §9): 0.5 m cells, x across from the left edge, y from the front")]
+        [SerializeField, Min(2)] private int _floorColumns = 14;
+        [SerializeField, Min(2)] private int _floorRows = 19;
+        [SerializeField] private Vector2Int _entrance = new Vector2Int(13, 12);
+        [Tooltip("Fixed furniture customers walk around: the board counter, the stations and the sell bin.")]
+        [SerializeField] private RectInt[] _obstacles =
+        {
+            new RectInt(3, 0, 8, 9),
+            new RectInt(4, 8, 6, 4),
+            new RectInt(11, 6, 2, 2),
+        };
+        [SerializeField] private Table[] _tables =
+        {
+            new Table(new RectInt(6, 14, 3, 2), new Vector2Int(7, 13)),
+            new Table(new RectInt(10, 14, 3, 2), new Vector2Int(11, 13)),
+        };
+
+        [Header("Customers and orders (spec §7)")]
+        [SerializeField, Min(0.1f)] private float _arrivalDelaySeconds = 4f;
+        [Tooltip("Chances, in %, of asking for the best level discovered minus 1, the best, and the best plus 1.")]
+        [SerializeField] private int[] _levelOffsetPercents = { 40, 45, 15 };
+        [SerializeField, Min(1)] private int _minOrderLevel = 2;
+        [SerializeField, Min(0)] private int _ordersBeforePairs = 5;
+        [SerializeField, Range(0, 100)] private int _pairChancePercent = 25;
+        [SerializeField, Min(100)] private int _pairRewardPercent = 120;
+        [Tooltip("The scripted first order of the tutorial.")]
+        [SerializeField, Min(0)] private int _firstOrderChain;
+        [SerializeField, Min(1)] private int _firstOrderLevel = 2;
+
         public GameCatalogue ToCatalogue() => new GameCatalogue(
             _boardColumns,
             _boardRows,
@@ -66,10 +97,28 @@ namespace SushiPanic.Game.Rules
                 _speedCosts,
                 _capacityCosts,
                 _quantityCosts,
-                _qualityCosts));
+                _qualityCosts),
+            new FloorPlan(
+                _floorColumns,
+                _floorRows,
+                ToCell(_entrance),
+                _obstacles.Select(ToRect),
+                _tables.Select(table => table.ToDefinition())),
+            new OrderTable(
+                TimeSpan.FromSeconds(_arrivalDelaySeconds),
+                _levelOffsetPercents,
+                _minOrderLevel,
+                _ordersBeforePairs,
+                _pairChancePercent,
+                _pairRewardPercent,
+                new Item(_firstOrderChain, _firstOrderLevel)));
 
         // Whole milliseconds: a float such as 3.4 is not exact, and the recharge maths runs on exact ticks.
         private static TimeSpan ToChargeTime(float seconds) => TimeSpan.FromMilliseconds(Math.Round(seconds * 1000.0));
+
+        private static FloorCell ToCell(Vector2Int cell) => new FloorCell(cell.x, cell.y);
+
+        private static FloorRect ToRect(RectInt rect) => new FloorRect(rect.x, rect.y, rect.width, rect.height);
 
         [Serializable]
         private sealed class Chain
@@ -129,6 +178,22 @@ namespace SushiPanic.Game.Rules
 
             public StationDefinition ToDefinition() =>
                 new StationDefinition(_id, _chain, _unlockCost, new BoardPoint(_outputCell.x, _outputCell.y));
+        }
+
+        [Serializable]
+        private sealed class Table
+        {
+            [SerializeField] private RectInt _footprint;
+            [Tooltip("The walkable cell where the customer sits, next to the table.")]
+            [SerializeField] private Vector2Int _seat;
+
+            public Table(RectInt footprint, Vector2Int seat)
+            {
+                _footprint = footprint;
+                _seat = seat;
+            }
+
+            public TableDefinition ToDefinition() => new TableDefinition(ToRect(_footprint), ToCell(_seat));
         }
 
         [Serializable]
