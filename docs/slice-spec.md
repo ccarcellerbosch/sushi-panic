@@ -61,6 +61,9 @@ Tap a station → item lands on the board → drag and merge up the chain → se
 - **Board full:** the tap is rejected, no charge is used, and "board full" feedback plays.
 - Charges recharge over time, including while the app is closed (UTC timestamps, clamped to capacity).
 - Sushi is unlocked from the start; Noodle unlocks for **150 coins**.
+- **Station panel.** Tapping the "+" sign on a station's roof opens it; tapping a locked station opens it too.
+  - It unlocks the station, buys its four upgrades and the chain's next ingredient, and shows the chain's menu.
+  - Discovered dishes show in colour, the rest as "?", and levels 9–15 as silhouettes (§6).
 
 **Upgrades** (per station; levels 1–5 in the slice; level 1 is the base)
 
@@ -338,7 +341,7 @@ Measurements use the Unity Profiler on device (development build). Captures go i
 
 **Workflow for each milestone**
 1. The work goes on its own branch and PR.
-2. Claude implements it with tests and checks it in batchmode: compile, tests, screenshots.
+2. Claude implements it with tests and checks it in the open Unity Editor through the Unity CLI (batchmode only when the Editor is closed): compile, tests, screenshots.
 3. You play the APK on the 13T Pro with the milestone checklist.
 4. Merge.
 

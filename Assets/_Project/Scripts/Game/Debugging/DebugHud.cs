@@ -3,6 +3,7 @@ using SushiPanic.Domain.Services;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
 using SushiPanic.Game.Platform;
+using SushiPanic.Game.Save;
 using SushiPanic.Game.UI;
 using TMPro;
 using Unity.Profiling;
@@ -14,8 +15,8 @@ namespace SushiPanic.Game.Debugging
 {
     /// <summary>
     /// Development-only overlay: frame rate, managed allocations per frame, board cell size in millimetres on this
-    /// screen and coins, plus a camera reset and a coin cheat. Built in code, so it needs no prefab and never ships in
-    /// release builds. It allocates nothing per frame itself, so the GC line only shows the game's allocations.
+    /// screen and coins, plus a camera reset, a coin cheat and a new game. Built in code, so it needs no prefab and
+    /// never ships in release builds. It allocates nothing per frame itself, so the GC line shows only the game's.
     /// </summary>
     public sealed class DebugHud : MonoBehaviour
     {
@@ -32,6 +33,7 @@ namespace SushiPanic.Game.Debugging
         private Camera _camera;
         private CameraRig _cameraRig;
         private BoardGrid _board;
+        private AutosaveDriver _autosave;
         private TMP_Text _stats;
         private ProfilerRecorder _gcAllocated;
 
@@ -40,11 +42,12 @@ namespace SushiPanic.Game.Debugging
         private float _worstFrame;
         private long _worstAllocatedBytes;
 
-        public void Initialize(Camera camera, CameraRig cameraRig, BoardGrid board)
+        public void Initialize(Camera camera, CameraRig cameraRig, BoardGrid board, AutosaveDriver autosave)
         {
             _camera = camera;
             _cameraRig = cameraRig;
             _board = board;
+            _autosave = autosave;
             _gcAllocated = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             BuildUi();
         }
@@ -117,18 +120,21 @@ namespace SushiPanic.Game.Debugging
             _stats = CreateText(panel, 30f, TextAlignmentOptions.Left);
             Stretch(_stats.rectTransform, padding: 16f);
 
-            CreateButton(safeArea, "Reset view", new Vector2(744f, 140f), ResetCamera);
-            CreateButton(safeArea, "+100 coins", new Vector2(744f, 24f), AddCoins);
+            CreateButton(safeArea, "Reset view", new Vector2(744f, 164f), ResetCamera);
+            CreateButton(safeArea, "+100 coins", new Vector2(744f, 94f), AddCoins);
+            CreateButton(safeArea, "New game", new Vector2(744f, 24f), StartNewGame);
         }
 
         private void ResetCamera() => _cameraRig.ResetView(animate: true);
 
         private void AddCoins() => _wallet.Value.Add(CheatCoins);
 
+        private void StartNewGame() => _autosave.DeleteSaveAndRestart();
+
         private static void CreateButton(RectTransform parent, string label, Vector2 bottomLeft, UnityAction onClick)
         {
             RectTransform rect = CreateRect(label, parent);
-            SetBottomLeft(rect, bottomLeft, new Vector2(300f, 84f));
+            SetBottomLeft(rect, bottomLeft, new Vector2(300f, 60f));
 
             var image = rect.gameObject.AddComponent<Image>();
             image.color = ButtonColor;
@@ -137,7 +143,7 @@ namespace SushiPanic.Game.Debugging
             button.targetGraphic = image;
             button.onClick.AddListener(onClick);
 
-            TMP_Text text = CreateText(rect, 30f, TextAlignmentOptions.Center);
+            TMP_Text text = CreateText(rect, 26f, TextAlignmentOptions.Center);
             text.text = label;
             Stretch(text.rectTransform);
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SushiPanic.Domain.Save;
 
 namespace SushiPanic.Domain.Economy
 {
@@ -10,6 +11,7 @@ namespace SushiPanic.Domain.Economy
         public int Coins { get; private set; }
 
         public event Action<int> OnCoinsChanged;
+        public event Action<int> OnSpendRefused;
 
         public void Initialize()
         {
@@ -35,6 +37,7 @@ namespace SushiPanic.Domain.Economy
 
             if (amount > Coins)
             {
+                OnSpendRefused?.Invoke(amount);
                 return false;
             }
 
@@ -47,9 +50,18 @@ namespace SushiPanic.Domain.Economy
             return true;
         }
 
+        public void WriteTo(SaveData save) => save.Coins = Coins;
+
+        public void ReadFrom(SaveData save)
+        {
+            SaveDataException.Require(save.Coins >= 0, "The save has a negative coin balance.");
+            Coins = save.Coins;
+        }
+
         public void Dispose()
         {
             OnCoinsChanged = null;
+            OnSpendRefused = null;
         }
     }
 }

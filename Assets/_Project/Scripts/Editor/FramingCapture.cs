@@ -71,6 +71,10 @@ namespace SushiPanic.Editor
                 camera.ResetAspect();
                 target.Release();
                 Object.DestroyImmediate(target);
+
+                // Reload the saved scene, so the sample dishes and customers never stay in an open Editor, where a
+                // save would keep them.
+                EditorSceneManager.OpenScene(MainSceneBuilder.ScenePath, OpenSceneMode.Single);
             }
         }
 

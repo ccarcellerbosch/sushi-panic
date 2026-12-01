@@ -11,9 +11,9 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 
 | Layer | Assembly | Folder (`Assets/_Project/`) |
 |---|---|---|
-| Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`: `Core/` (`IRandom`, `IClock`, `Pcg32Random`), `Services/` (registry), `Catalogue/`, `Economy/`, `Board/`, `Gates/`, `Stations/`, `Floor/` (grid and A*), `Orders/` |
+| Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`: `Core/` (`IRandom`, `IClock`, `Pcg32Random`), `Services/` (registry), `Catalogue/`, `Economy/`, `Board/`, `Gates/`, `Stations/`, `Floor/` (grid and A*), `Orders/`, `Save/` (save data and its checks) |
 | Feel | `SushiPanic.Feel` | `Scripts/Feel/`: `Spring`, `Tween` and `Ease`, `Shake`, `Arc`, `Damp`, `SquashStretch`, `Pool<T>`, and the `*Tuning` structs that config assets use |
-| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Stations/`, `Dining/`, `Dishes/`, `Feedback/`, `UI/`, `Platform/`, `Debugging/` |
+| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Stations/`, `Dining/`, `Dishes/`, `Feedback/`, `UI/`, `Save/` (file and autosave), `Platform/`, `Debugging/` |
 | Tools | `SushiPanic.Editor` | `Scripts/Editor/` |
 | Tests | `SushiPanic.Tests.EditMode` | `Tests/EditMode/` |
 
@@ -65,7 +65,11 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 - If a scene reference is missing, it fails with "Rebuild the scene: Sushi Panic/Scene/Rebuild Main Scene".
 - It sets the target frame rate (60, with `vSyncCount = 0`).
 - It creates the debug HUD only when `Debug.isDebugBuild` is true.
-- **Services.** `GameBootstrap` turns `RulesSettings` into a `GameCatalogue`, validates it, then registers `IWalletService`, `IGateService`, `IBoardService`, `IStationService`, `IFloorService` and `IOrderService` and calls `ServiceLocator.InitializeAll()`.
+- **Services.** `GameBootstrap` turns `RulesSettings` into a `GameCatalogue`, validates it, then registers `IWalletService`, `IGateService`, `IBoardService`, `IStationService`, `IFloorService`, `IOrderService` and `ISaveService` and calls `ServiceLocator.InitializeAll()`.
+- **The save loads right after,** before any view wakes, so views show the restored game from their first frame.
+  - `SaveStore` reads `save.json` in `Application.persistentDataPath`, and `ISaveService.Restore` hands each service its part.
+  - A save that can't be read (`SaveDataException`) is set aside as `save.json.bad`. The services are replaced by new ones, and a new game starts.
+  - `AutosaveDriver` writes 1.5 s after the last change, and at once when the app goes to the background. The debug HUD's **New game** deletes the save and reloads the scene.
   - `ServiceLocator` lives in `Domain/Services/`. While a service initialises, it refuses lookups the service didn't declare in `Dependencies`.
   - The bootstrap clears the registry in `OnDestroy` and in a `SubsystemRegistration` load hook.
 - **Still wired by hand:** the camera rig, picker, dispatcher and input. Nothing else needs them, so they don't need to be services.
@@ -99,6 +103,11 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
   - Add an interface `I<Name>Service : IService` and a sealed implementation in `Domain/<Feature>/`, or in `Game/` if it needs Unity.
   - List every service it resolves in `Dependencies`, then register it in `GameBootstrap.RegisterServices`.
   - Add it to `DomainHarness` too, so its declared dependencies are checked by every test that uses the harness.
+- **New state that must survive a restart.**
+  - Add its fields to `SaveData` (or one of its parts), with plain types: UTC ticks for times, flat arrays.
+  - The service that owns the state writes it in `WriteTo` and checks and reads it in `ReadFrom`, with a readable `SaveDataException` for anything off.
+  - If an old save can't be read as it is, bump `SaveData.CurrentVersion` and convert in `SaveService.Restore`.
+  - Cover it in `SaveServiceTests`: a round trip, and a damaged value.
 - **New tunable.**
   - Gameplay numbers go in `RulesSettings`, with the spec value as the default.
   - Feel numbers go in `FeelConfig` and input numbers in `GestureSettings`. Anything else gets a new asset that `MainSceneBuilder` writes to `Settings/`.

@@ -1,8 +1,10 @@
+using SushiPanic.Domain.Catalogue;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Stations;
 using SushiPanic.Feel;
 using SushiPanic.Game.Feedback;
 using SushiPanic.Game.Interaction;
+using SushiPanic.Game.UI;
 using TMPro;
 using UnityEngine;
 
@@ -10,16 +12,16 @@ namespace SushiPanic.Game.Stations
 {
     /// <summary>
     /// A station in the diorama (spec §5). A tap asks <see cref="IStationService"/> for an item; the station squashes
-    /// when one comes out and shakes when the tap is refused. Its pivot sits at the base, so the squash stays grounded.
-    /// Sleeps (disables Update) whenever it is at rest.
+    /// when one comes out, shakes when the tap is refused, and bounces when it is upgraded or unlocked. A locked
+    /// station opens its panel instead, where it can be unlocked. Its pivot sits at the base, so the squash stays
+    /// grounded. Sleeps (disables Update) whenever it is at rest.
     /// </summary>
     public sealed class StationView : MonoBehaviour, ITappable
     {
-        private const string LockedText = "Locked";
-
         [Tooltip("Index of the station in the rules (Rules Settings > Stations).")]
         [SerializeField, Min(0)] private int _station;
         [SerializeField] private TMP_Text _charges;
+        [SerializeField] private StationPanelView _panel;
         [SerializeField] private FeelConfig _feel;
         [Tooltip("Refusals shake along its horizontal.")]
         [SerializeField] private Camera _camera;
@@ -43,6 +45,7 @@ namespace SushiPanic.Game.Stations
             IStationService stations = _stations.Value;
             stations.OnChargesChanged += HandleChargesChanged;
             stations.OnStationUnlocked += HandleStationUnlocked;
+            stations.OnStationUpgraded += HandleStationUpgraded;
             stations.OnTapRejected += HandleTapRejected;
             DrawCharges();
             enabled = false;
@@ -58,16 +61,28 @@ namespace SushiPanic.Game.Stations
             IStationService stations = _stations.Value;
             stations.OnChargesChanged -= HandleChargesChanged;
             stations.OnStationUnlocked -= HandleStationUnlocked;
+            stations.OnStationUpgraded -= HandleStationUpgraded;
             stations.OnTapRejected -= HandleTapRejected;
         }
 
         public void OnTapped()
         {
+            if (!_stations.Value.IsUnlocked(_station))
+            {
+                _panel.Open(_station);
+                return;
+            }
+
             if (_stations.Value.Tap(_station) == TapOutcome.Spawned)
             {
-                _squash.Impulse(Feel.SquashImpulse);
-                enabled = true;
+                Bounce();
             }
+        }
+
+        private void Bounce()
+        {
+            _squash.Impulse(Feel.SquashImpulse);
+            enabled = true;
         }
 
         private void HandleTapRejected(int station, TapOutcome reason)
@@ -92,6 +107,17 @@ namespace SushiPanic.Game.Stations
             if (station == _station)
             {
                 DrawCharges();
+                Bounce();
+            }
+        }
+
+        // Spec §12, "Upgrade": the station bounces. The glow and rings come with the full feedback matrix.
+        private void HandleStationUpgraded(int station, UpgradeKind kind, int level)
+        {
+            if (station == _station)
+            {
+                DrawCharges();
+                Bounce();
             }
         }
 
@@ -104,7 +130,7 @@ namespace SushiPanic.Game.Stations
             }
             else
             {
-                _charges.SetText(LockedText);
+                _charges.SetText("Unlock {0}", stations.Definition(_station).UnlockCost);
             }
         }
 

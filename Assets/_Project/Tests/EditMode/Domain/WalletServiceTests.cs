@@ -48,6 +48,20 @@ namespace SushiPanic.Tests.EditMode.Domain
             Assert.That(_balances, Is.Empty);
         }
 
+        [Test]
+        public void ARefusedPurchase_IsAnnounced_WithItsPrice()
+        {
+            int refusedPrice = 0;
+            _wallet.OnSpendRefused += price => refusedPrice = price;
+            _wallet.Add(10);
+
+            _wallet.TrySpend(10);
+            Assert.That(refusedPrice, Is.Zero, "a purchase that goes through is not refused");
+
+            _wallet.TrySpend(60);
+            Assert.That(refusedPrice, Is.EqualTo(60));
+        }
+
         [TestCase(0)]
         [TestCase(-5)]
         public void Add_RefusesAmountsThatAreNotPositive(int amount)

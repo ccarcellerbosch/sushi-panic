@@ -1,11 +1,12 @@
 using System;
 using SushiPanic.Domain.Gates;
+using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 
 namespace SushiPanic.Domain.Board
 {
     /// <summary>Owns the merge board and applies the drop rules (spec §4). Views mirror it through these events.</summary>
-    public interface IBoardService : IService
+    public interface IBoardService : IService, ISaveParticipant
     {
         IReadOnlyMergeBoard Board { get; }
 
@@ -35,6 +36,9 @@ namespace SushiPanic.Domain.Board
 
         /// <summary>The highest level of the chain that has appeared on the board, or 0 before the first.</summary>
         int BestDiscoveredLevel(int chain);
+
+        /// <summary>True once this dish has appeared on the board, for the menu in the station panel.</summary>
+        bool IsDiscovered(Item item);
 
         /// <summary>Places a new item in the empty cell closest to <paramref name="origin"/>. False when the board is full.</summary>
         bool TrySpawn(Item item, BoardPoint origin, out int cell);

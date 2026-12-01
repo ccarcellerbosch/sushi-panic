@@ -1,5 +1,6 @@
 using System;
 using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 
 namespace SushiPanic.Domain.Stations
@@ -8,7 +9,7 @@ namespace SushiPanic.Domain.Stations
     /// Stations: charges, recharge over time (also while the app is closed), spawning on tap, unlocks and upgrades (spec §5).
     /// Stations are identified by their index in <see cref="GameCatalogue.Stations"/>.
     /// </summary>
-    public interface IStationService : IService
+    public interface IStationService : IService, ISaveParticipant
     {
         /// <summary>Args: station, charges now.</summary>
         event Action<int, int> OnChargesChanged;
@@ -21,6 +22,15 @@ namespace SushiPanic.Domain.Stations
 
         /// <summary>A tap did nothing, for the "nope" feedback. Args: station, reason.</summary>
         event Action<int, TapOutcome> OnTapRejected;
+
+        /// <summary>The number of stations, identified by their index.</summary>
+        int StationCount { get; }
+
+        /// <summary>The authored station: its chain and unlock cost.</summary>
+        StationDefinition Definition(int station);
+
+        /// <summary>What each upgrade level does and costs, for the station panel.</summary>
+        UpgradeTable Upgrades { get; }
 
         bool IsUnlocked(int station);
 

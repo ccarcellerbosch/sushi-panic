@@ -5,6 +5,7 @@ using SushiPanic.Domain.Catalogue;
 using SushiPanic.Domain.Core;
 using SushiPanic.Domain.Economy;
 using SushiPanic.Domain.Gates;
+using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 
 namespace SushiPanic.Domain.Board
@@ -52,6 +53,8 @@ namespace SushiPanic.Domain.Board
         }
 
         public int BestDiscoveredLevel(int chain) => _discoveries.BestLevel(chain);
+
+        public bool IsDiscovered(Item item) => _discoveries.IsSeen(item);
 
         public bool TrySpawn(Item item, BoardPoint origin, out int cell)
         {
@@ -139,6 +142,49 @@ namespace SushiPanic.Domain.Board
             return true;
         }
 
+        public void WriteTo(SaveData save)
+        {
+            var cells = new List<CellSave>(_board.CellCount - _board.EmptyCellCount);
+            for (int cell = 0; cell < _board.CellCount; cell++)
+            {
+                if (_board.TryGetItem(cell, out Item item))
+                {
+                    cells.Add(new CellSave { Cell = cell, Chain = item.Chain, Level = item.Level });
+                }
+            }
+
+            save.Cells = cells.ToArray();
+            save.DiscoveredLevels = new int[_catalogue.Chains.Count];
+            for (int chain = 0; chain < save.DiscoveredLevels.Length; chain++)
+            {
+                save.DiscoveredLevels[chain] = _discoveries.Mask(chain);
+            }
+        }
+
+        public void ReadFrom(SaveData save)
+        {
+            if (_board.EmptyCellCount != _board.CellCount)
+            {
+                throw new InvalidOperationException("A save can only be loaded into an empty board.");
+            }
+
+            SaveDataException.Require(save.Cells != null, "The save has no board.");
+            foreach (CellSave saved in save.Cells)
+            {
+                SaveDataException.Require(saved != null && saved.Cell >= 0 && saved.Cell < _board.CellCount, "The save has an item off the board.");
+                SaveDataException.Require(IsInCatalogue(saved.Chain, saved.Level), "The save has a dish that doesn't exist.");
+                SaveDataException.Require(!_board.TryGetItem(saved.Cell, out _), "The save has two items in one cell.");
+                _board.Place(saved.Cell, new Item(saved.Chain, saved.Level));
+            }
+
+            int[] discovered = save.DiscoveredLevels;
+            SaveDataException.Require(discovered != null && discovered.Length == _catalogue.Chains.Count, "The save's discoveries don't match the chains.");
+            for (int chain = 0; chain < discovered.Length; chain++)
+            {
+                SaveDataException.Require(_discoveries.TrySetMask(chain, discovered[chain]), "The save has discovered a level that doesn't exist.");
+            }
+        }
+
         public Item TakeForOrder(int cell, ServeDestination destination)
         {
             Item item = ItemIn(cell);
@@ -158,6 +204,9 @@ namespace SushiPanic.Domain.Board
             OnDishDiscovered = null;
             OnItemServed = null;
         }
+
+        private bool IsInCatalogue(int chain, int level) =>
+            chain >= 0 && chain < _catalogue.Chains.Count && level >= 1 && level <= _catalogue.Chains[chain].LevelCount;
 
         private DropOutcome Decide(int fromCell, Item dragged, DropTarget target)
         {

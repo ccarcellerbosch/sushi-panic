@@ -6,6 +6,7 @@ using SushiPanic.Domain.Economy;
 using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Gates;
 using SushiPanic.Domain.Orders;
+using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Stations;
 
@@ -33,6 +34,7 @@ namespace SushiPanic.Tests.EditMode.Domain
             Stations = new StationService(Catalogue, Clock, random ?? new Pcg32Random(2026UL));
             Floor = new FloorService(Catalogue.Floor);
             Orders = new OrderService(Catalogue, Clock, orderRandom ?? new Pcg32Random(2027UL));
+            Saves = new SaveService(Clock);
 
             ServiceLocator.Register<IWalletService>(Wallet);
             ServiceLocator.Register<IGateService>(Gates);
@@ -40,6 +42,7 @@ namespace SushiPanic.Tests.EditMode.Domain
             ServiceLocator.Register<IStationService>(Stations);
             ServiceLocator.Register<IFloorService>(Floor);
             ServiceLocator.Register<IOrderService>(Orders);
+            ServiceLocator.Register<ISaveService>(Saves);
             ServiceLocator.InitializeAll();
         }
 
@@ -55,6 +58,7 @@ namespace SushiPanic.Tests.EditMode.Domain
         public StationService Stations { get; }
         public FloorService Floor { get; }
         public OrderService Orders { get; }
+        public SaveService Saves { get; }
 
         public void Place(int cell, int chain, int level) => Grid.Place(cell, new Item(chain, level));
 

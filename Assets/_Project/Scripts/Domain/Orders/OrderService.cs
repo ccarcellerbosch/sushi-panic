@@ -5,6 +5,7 @@ using SushiPanic.Domain.Catalogue;
 using SushiPanic.Domain.Core;
 using SushiPanic.Domain.Economy;
 using SushiPanic.Domain.Gates;
+using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Stations;
 
@@ -12,7 +13,6 @@ namespace SushiPanic.Domain.Orders
 {
     public sealed class OrderService : IOrderService
     {
-        private const int PercentTotal = 100;
         private const int NoCell = -1;
 
         private static readonly Type[] DependsOn =
@@ -25,13 +25,11 @@ namespace SushiPanic.Domain.Orders
         private readonly Order?[] _orders;
         private readonly DateTime[] _nextArrivalUtc;
         private readonly DateTime[] _vipLeavesUtc;
-        private readonly int[] _openChains;
         private readonly int[] _dishCells = new int[Order.MaxDishes];
 
         private IWalletService _wallet;
         private IBoardService _board;
-        private IGateService _gates;
-        private IStationService _stations;
+        private OrderGenerator _generator;
         private int _completedOrders;
         private bool _isFirstOrderPending = true;
 
@@ -41,7 +39,6 @@ namespace SushiPanic.Domain.Orders
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _random = random ?? throw new ArgumentNullException(nameof(random));
             _rules = catalogue.Orders;
-            _openChains = new int[catalogue.Chains.Count];
 
             int tables = catalogue.Floor.Tables.Count;
             _orders = new Order?[tables];
@@ -68,8 +65,8 @@ namespace SushiPanic.Domain.Orders
         {
             _wallet = ServiceLocator.GetService<IWalletService>();
             _board = ServiceLocator.GetService<IBoardService>();
-            _gates = ServiceLocator.GetService<IGateService>();
-            _stations = ServiceLocator.GetService<IStationService>();
+            _generator = new OrderGenerator(_catalogue, _random, _board,
+                ServiceLocator.GetService<IGateService>(), ServiceLocator.GetService<IStationService>());
         }
 
         public bool TryGetOrder(int table, out Order order)
@@ -167,7 +164,7 @@ namespace SushiPanic.Domain.Orders
 
                 if (now >= _nextArrivalUtc[table])
                 {
-                    Order order = _isFirstOrderPending ? FirstOrder() : NewOrder();
+                    Order order = _isFirstOrderPending ? _generator.FirstOrder() : _generator.NewOrder(_completedOrders);
                     _isFirstOrderPending = false;
                     _orders[table] = order;
                     _vipLeavesUtc[table] = now + order.Patience;
@@ -176,76 +173,70 @@ namespace SushiPanic.Domain.Orders
             }
         }
 
+        public void WriteTo(SaveData save)
+        {
+            var tables = new TableSave[_orders.Length];
+            for (int table = 0; table < tables.Length; table++)
+            {
+                var entry = new TableSave
+                {
+                    NextArrivalUtcTicks = _nextArrivalUtc[table].Ticks,
+                    VipLeavesUtcTicks = _vipLeavesUtc[table].Ticks,
+                };
+
+                if (_orders[table].HasValue)
+                {
+                    Order order = _orders[table].Value;
+                    entry.HasOrder = true;
+                    entry.Reward = order.Reward;
+                    entry.PatienceTicks = order.Patience.Ticks;
+                    entry.DishChains = new int[order.Count];
+                    entry.DishLevels = new int[order.Count];
+                    for (int dish = 0; dish < order.Count; dish++)
+                    {
+                        entry.DishChains[dish] = order[dish].Chain;
+                        entry.DishLevels[dish] = order[dish].Level;
+                    }
+                }
+
+                tables[table] = entry;
+            }
+
+            save.Orders = new OrderProgressSave
+            {
+                CompletedOrders = _completedOrders,
+                IsFirstOrderPending = _isFirstOrderPending,
+                Tables = tables,
+            };
+        }
+
+        // A VIP whose patience ran out while the app was closed leaves on the next tick.
+        public void ReadFrom(SaveData save)
+        {
+            OrderProgressSave progress = save.Orders;
+            SaveDataException.Require(progress?.Tables != null && progress.Tables.Length == _orders.Length,
+                "The save's tables don't match the floor.");
+            SaveDataException.Require(progress.CompletedOrders >= 0, "The save has a negative order count.");
+
+            for (int table = 0; table < _orders.Length; table++)
+            {
+                TableSave entry = progress.Tables[table];
+                SaveDataException.Require(entry != null, "The save has a table without its state.");
+                _orders[table] = entry.HasOrder ? ReadOrder(entry) : (Order?)null;
+                _nextArrivalUtc[table] = ReadTime(entry.NextArrivalUtcTicks);
+                _vipLeavesUtc[table] = ReadTime(entry.VipLeavesUtcTicks);
+            }
+
+            _completedOrders = progress.CompletedOrders;
+            _isFirstOrderPending = progress.IsFirstOrderPending;
+        }
+
         public void Dispose()
         {
             OnCustomerArrived = null;
             OnOrderServed = null;
             OnCustomerLeft = null;
         }
-
-        private Order FirstOrder()
-        {
-            Item dish = _rules.FirstOrder;
-            return Order.Single(dish, EconomyRules.OrderReward(dish.Level));
-        }
-
-        // Each roll is drawn only once its rule applies, so the sequence of draws stays easy to script in tests.
-        private Order NewOrder()
-        {
-            VipRules vip = _rules.Vip;
-            if (_completedOrders >= vip.OrdersBefore && _random.NextInt(0, PercentTotal) < vip.ChancePercent)
-            {
-                Item wish = RollDish();
-                return Order.Vip(wish, Percent(EconomyRules.OrderReward(wish.Level), vip.RewardPercent), vip.Patience);
-            }
-
-            Item first = RollDish();
-            bool asksForTwo = _completedOrders >= _rules.OrdersBeforePairs && _random.NextInt(0, PercentTotal) < _rules.PairChancePercent;
-            if (!asksForTwo)
-            {
-                return Order.Single(first, EconomyRules.OrderReward(first.Level));
-            }
-
-            Item second = RollDish();
-            int rewards = EconomyRules.OrderReward(first.Level) + EconomyRules.OrderReward(second.Level);
-            return Order.Pair(first, second, Percent(rewards, _rules.PairRewardPercent));
-        }
-
-        // Around the best dish discovered so far, but never behind a gate the player hasn't bought (spec §7).
-        private Item RollDish()
-        {
-            int chain = RollChain();
-            int offset = _rules.LevelOffset(_random.NextInt(0, PercentTotal));
-            int highest = _gates.HighestReachableLevel(chain);
-            int lowest = Math.Min(_rules.MinLevel, highest);
-            int level = Math.Max(lowest, Math.Min(highest, _board.BestDiscoveredLevel(chain) + offset));
-            return new Item(chain, level);
-        }
-
-        // Customers only ask for what an open station can make.
-        private int RollChain()
-        {
-            int count = 0;
-            IReadOnlyList<StationDefinition> stations = _catalogue.Stations;
-            for (int station = 0; station < stations.Count; station++)
-            {
-                int chain = stations[station].Chain;
-                if (_stations.IsUnlocked(station) && Array.IndexOf(_openChains, chain, 0, count) < 0)
-                {
-                    _openChains[count++] = chain;
-                }
-            }
-
-            if (count == 0)
-            {
-                throw new InvalidOperationException("No station is open, so no customer can order anything.");
-            }
-
-            return count == 1 ? _openChains[0] : _openChains[_random.NextInt(0, count)];
-        }
-
-        private static int Percent(int amount, int percent) =>
-            (int)Math.Round(amount * percent / (double)PercentTotal, MidpointRounding.AwayFromZero);
 
         /// <summary>
         /// Gives each dish of the order its own board cell, lowest cells first, into <see cref="_dishCells"/>
@@ -284,6 +275,39 @@ namespace SushiPanic.Domain.Orders
             }
 
             return false;
+        }
+
+        private Order ReadOrder(TableSave entry)
+        {
+            int count = entry.DishChains?.Length ?? 0;
+            SaveDataException.Require(count >= 1 && count <= Order.MaxDishes && entry.DishLevels?.Length == count,
+                "The save has an order with a wrong number of dishes.");
+            SaveDataException.Require(entry.Reward >= 0 && entry.PatienceTicks >= 0, "The save has an order with a negative reward or patience.");
+
+            var dishes = new Item[count];
+            for (int dish = 0; dish < count; dish++)
+            {
+                int chain = entry.DishChains[dish];
+                int level = entry.DishLevels[dish];
+                SaveDataException.Require(chain >= 0 && chain < _catalogue.Chains.Count && level >= 1 && level <= _catalogue.Chains[chain].LevelCount,
+                    "The save has an order for a dish that doesn't exist.");
+                dishes[dish] = new Item(chain, level);
+            }
+
+            if (count == 2)
+            {
+                return Order.Pair(dishes[0], dishes[1], entry.Reward);
+            }
+
+            return entry.PatienceTicks > 0
+                ? Order.Vip(dishes[0], entry.Reward, TimeSpan.FromTicks(entry.PatienceTicks))
+                : Order.Single(dishes[0], entry.Reward);
+        }
+
+        private static DateTime ReadTime(long ticks)
+        {
+            SaveDataException.Require(ticks >= DateTime.MinValue.Ticks && ticks <= DateTime.MaxValue.Ticks, "The save has a time that isn't a date.");
+            return new DateTime(ticks, DateTimeKind.Utc);
         }
 
         private void FreeTable(int table)

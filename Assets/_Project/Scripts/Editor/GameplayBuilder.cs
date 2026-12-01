@@ -27,6 +27,11 @@ namespace SushiPanic.Editor
         private const float StationRowZ = 0.25f;
         private const float StationLabelHeight = 1.4f;
         private const float StationLabelFontSize = 5.6f;
+        private const float PanelSignFontSize = 5f;
+
+        // The roof's front right corner, where the "+" sign that opens the station panel stands.
+        private static readonly Vector3 PanelSignPosition = new Vector3(0.42f, 1.32f, -0.32f);
+        private static readonly Vector3 PanelSignTouchSize = new Vector3(0.46f, 0.46f, 0.12f);
 
         private static readonly PrimitiveType[] ChainShapes = { PrimitiveType.Cylinder, PrimitiveType.Sphere };
         private static readonly Color StationLabelColor = new Color32(255, 244, 222, 255);
@@ -63,7 +68,8 @@ namespace SushiPanic.Editor
         }
 
         /// <summary>One station per rules entry, standing behind its output point.</summary>
-        public static void CreateStations(GameCatalogue rules, BoardGrid board, GreyboxPalette palette, FeelConfig feel, Camera camera)
+        public static void CreateStations(GameCatalogue rules, BoardGrid board, GreyboxPalette palette, FeelConfig feel, Camera camera,
+            StationPanelView panel)
         {
             Material[] bodies = { palette.SushiStation, palette.NoodleStation };
             Transform root = Group("Stations");
@@ -78,9 +84,40 @@ namespace SushiPanic.Editor
                 var view = body.gameObject.AddComponent<StationView>();
                 SerializedFields.Set(view, "_station", index);
                 SerializedFields.Set(view, "_charges", charges);
+                SerializedFields.Set(view, "_panel", panel);
                 SerializedFields.Set(view, "_feel", feel);
                 SerializedFields.Set(view, "_camera", camera);
+                CreatePanelSign(body, index, panel, palette, camera);
             }
+        }
+
+        // Tapping the station spawns; this sign, faced to the camera, opens its panel.
+        private static void CreatePanelSign(Transform station, int index, StationPanelView panel, GreyboxPalette palette, Camera camera)
+        {
+            var sign = new GameObject("Panel Sign") { layer = GameLayers.Interactable };
+            sign.transform.SetParent(station, false);
+            sign.transform.localPosition = PanelSignPosition;
+            sign.transform.rotation = camera.transform.rotation;
+            sign.AddComponent<BoxCollider>().size = PanelSignTouchSize;
+
+            GameObject disc = Create(PrimitiveType.Cylinder, "Disc", sign.transform, Vector3.zero, new Vector3(0.38f, 0.02f, 0.38f),
+                palette.Cushion, keepCollider: false);
+            disc.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            var labelObject = new GameObject("Plus");
+            labelObject.transform.SetParent(sign.transform, false);
+            labelObject.transform.localPosition = new Vector3(0f, 0f, -0.03f);
+            var label = labelObject.AddComponent<TextMeshPro>();
+            label.rectTransform.sizeDelta = new Vector2(0.38f, 0.38f);
+            label.fontSize = PanelSignFontSize;
+            label.fontStyle = FontStyles.Bold;
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = new Color32(74, 44, 32, 255);
+            label.text = "+";
+
+            var button = sign.AddComponent<StationPanelButton>();
+            SerializedFields.Set(button, "_station", index);
+            SerializedFields.Set(button, "_panel", panel);
         }
 
         public static SellBinView CreateSellBin(GreyboxPalette palette, FeelConfig feel)

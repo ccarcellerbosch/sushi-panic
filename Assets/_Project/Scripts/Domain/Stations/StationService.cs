@@ -6,6 +6,7 @@ using SushiPanic.Domain.Catalogue;
 using SushiPanic.Domain.Core;
 using SushiPanic.Domain.Economy;
 using SushiPanic.Domain.Gates;
+using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 
 namespace SushiPanic.Domain.Stations
@@ -13,6 +14,8 @@ namespace SushiPanic.Domain.Stations
     public sealed class StationService : IStationService
     {
         private const int BaseLevel = 1;
+
+        private static readonly UpgradeKind[] UpgradeKinds = (UpgradeKind[])Enum.GetValues(typeof(UpgradeKind));
 
         private static readonly Type[] DependsOn = { typeof(IWalletService), typeof(IGateService), typeof(IBoardService) };
 
@@ -52,6 +55,16 @@ namespace SushiPanic.Domain.Stations
             _wallet = ServiceLocator.GetService<IWalletService>();
             _gates = ServiceLocator.GetService<IGateService>();
             _board = ServiceLocator.GetService<IBoardService>();
+        }
+
+        public int StationCount => _states.Length;
+
+        public UpgradeTable Upgrades => _catalogue.Upgrades;
+
+        public StationDefinition Definition(int station)
+        {
+            State(station);
+            return _catalogue.Stations[station];
         }
 
         public bool IsUnlocked(int station) => State(station).Unlocked;
@@ -149,6 +162,57 @@ namespace SushiPanic.Domain.Stations
             state.SetLevel(kind, level + 1);
             OnStationUpgraded?.Invoke(station, kind, level + 1);
             return UpgradeOutcome.Upgraded;
+        }
+
+        public void WriteTo(SaveData save)
+        {
+            save.Stations = new StationSave[_states.Length];
+            for (int station = 0; station < _states.Length; station++)
+            {
+                StationState state = _states[station];
+                var levels = new int[UpgradeKinds.Length];
+                for (int kind = 0; kind < levels.Length; kind++)
+                {
+                    levels[kind] = state.Level(UpgradeKinds[kind]);
+                }
+
+                save.Stations[station] = new StationSave
+                {
+                    Unlocked = state.Unlocked,
+                    Charges = state.Charges,
+                    RechargeStartUtcTicks = state.RechargeStartUtc.Ticks,
+                    UpgradeLevels = levels,
+                };
+            }
+        }
+
+        // Charges earned while the app was closed are added on the next tick, from the saved recharge start.
+        public void ReadFrom(SaveData save)
+        {
+            StationSave[] saved = save.Stations;
+            SaveDataException.Require(saved != null && saved.Length == _states.Length, "The save's stations don't match the rules.");
+            for (int station = 0; station < saved.Length; station++)
+            {
+                StationSave entry = saved[station];
+                SaveDataException.Require(entry?.UpgradeLevels != null && entry.UpgradeLevels.Length == UpgradeKinds.Length,
+                    "The save has a station without its upgrade levels.");
+                SaveDataException.Require(Array.TrueForAll(entry.UpgradeLevels, level => level >= BaseLevel && level <= _catalogue.Upgrades.MaxLevel),
+                    "The save has an upgrade level that doesn't exist.");
+                SaveDataException.Require(entry.RechargeStartUtcTicks >= DateTime.MinValue.Ticks && entry.RechargeStartUtcTicks <= DateTime.MaxValue.Ticks,
+                    "The save has a recharge time that isn't a date.");
+
+                StationState state = _states[station];
+                for (int kind = 0; kind < UpgradeKinds.Length; kind++)
+                {
+                    state.SetLevel(UpgradeKinds[kind], entry.UpgradeLevels[kind]);
+                }
+
+                SaveDataException.Require(entry.Charges >= 0 && entry.Charges <= CapacityOf(state) && (entry.Unlocked || entry.Charges == 0),
+                    "The save has more charges than the station holds.");
+                state.Unlocked = entry.Unlocked;
+                state.Charges = entry.Charges;
+                state.RechargeStartUtc = new DateTime(entry.RechargeStartUtcTicks, DateTimeKind.Utc);
+            }
         }
 
         public void Dispose()

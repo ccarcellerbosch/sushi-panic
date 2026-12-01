@@ -4,7 +4,10 @@ using UnityEngine;
 
 namespace SushiPanic.Game.Feedback
 {
-    /// <summary>How UI answers: a refused button shakes, and the coin counter rolls up with a punch (spec §12).</summary>
+    /// <summary>
+    /// How UI answers (spec §12): a refused button shakes and the coin counter flashes, the counter rolls up with a
+    /// punch, and the "New dish!" banner pops in.
+    /// </summary>
     [Serializable]
     public sealed class UiFeel
     {
@@ -17,7 +20,21 @@ namespace SushiPanic.Game.Feedback
         [SerializeField] private float _coinPunchImpulse = 4f;
         [SerializeField] private SpringTuning _coinPunch = new SpringTuning(6f, 0.35f);
 
+        [Tooltip("How long the coin counter stays red after a purchase it can't pay.")]
+        [SerializeField, Min(0.05f)] private float _notEnoughCoinsSeconds = 0.6f;
+        [SerializeField] private Color _notEnoughCoinsColor = new Color32(214, 52, 40, 255);
+
+        [Header("New dish banner")]
+        [SerializeField, Min(0.1f)] private float _bannerSeconds = 2.2f;
+        [SerializeField, Range(0.1f, 1f)] private float _bannerPopStartScale = 0.5f;
+        [SerializeField] private SpringTuning _bannerPop = new SpringTuning(5f, 0.35f);
+
         public ShakeTuning ButtonNo => _buttonNo;
+        public float NotEnoughCoinsSeconds => _notEnoughCoinsSeconds;
+        public Color NotEnoughCoinsColor => _notEnoughCoinsColor;
+        public float BannerSeconds => _bannerSeconds;
+        public float BannerPopStartScale => _bannerPopStartScale;
+        public SpringTuning BannerPop => _bannerPop;
         public float CoinRollSharpness => _coinRollSharpness;
         public float CoinPunchImpulse => _coinPunchImpulse;
         public SpringTuning CoinPunch => _coinPunch;
