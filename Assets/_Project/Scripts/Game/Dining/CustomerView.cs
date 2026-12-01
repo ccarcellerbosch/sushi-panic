@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Orders;
 using SushiPanic.Game.Feedback;
 using UnityEngine;
@@ -44,8 +45,8 @@ namespace SushiPanic.Game.Dining
         /// <summary>The table the cat sat at, kept after it leaves so its way out can be found.</summary>
         public int LastTable { get; private set; } = NoTable;
 
-        /// <summary>Which seat of the table the cat took.</summary>
-        public int Seat { get; private set; }
+        /// <summary>The floor cell the cat sat on, kept so its way out starts there even if the table moves later.</summary>
+        public FloorCell Seat { get; private set; }
 
         public bool IsSeated => _phase == Phase.Seated;
 
@@ -66,7 +67,7 @@ namespace SushiPanic.Game.Dining
 
         public void Deactivate() => gameObject.SetActive(false);
 
-        public void Arrive(int table, int seat, bool isVip, Material fur, List<Vector3> path, float seatYaw, float startDelaySeconds)
+        public void Arrive(int table, FloorCell seat, bool isVip, Material fur, List<Vector3> path, float seatYaw, float startDelaySeconds)
         {
             Table = table;
             LastTable = table;

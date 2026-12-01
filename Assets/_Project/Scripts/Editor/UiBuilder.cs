@@ -74,8 +74,7 @@ namespace SushiPanic.Editor
 
             Button buy = Button("Buy", card, Vermilion, out TMP_Text price);
             Place((RectTransform)buy.transform, new Vector2(0.5f, 0f), new Vector2(200f, 110f), new Vector2(340f, 130f));
-            var buyShake = buy.gameObject.AddComponent<ButtonShake>();
-            SerializedFields.Set(buyShake, "_target", buy.transform);
+            ButtonShake buyShake = Shake(buy);
 
             var view = root.gameObject.AddComponent<GatePromptView>();
             SerializedFields.Set(view, "_panel", panel.gameObject);
@@ -204,6 +203,13 @@ namespace SushiPanic.Editor
             label = Text("Label", rect, 46f, Color.white, FontStyles.Bold);
             Stretch(label.rectTransform);
             return button;
+        }
+
+        internal static ButtonShake Shake(Button button)
+        {
+            var shake = button.gameObject.AddComponent<ButtonShake>();
+            SerializedFields.Set(shake, "_target", button.transform);
+            return shake;
         }
 
         internal static TMP_Text Text(string name, Transform parent, float size, Color color, FontStyles style)

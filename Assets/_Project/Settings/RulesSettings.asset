@@ -88,23 +88,59 @@ MonoBehaviour:
     y: 6
     width: 2
     height: 2
-  _diningTables:
-  - _footprint:
-      x: 6
-      y: 14
-      width: 3
-      height: 2
+  _reserved:
+  - x: 0
+    y: 0
+    width: 14
+    height: 12
+  - x: 12
+    y: 12
+    width: 2
+    height: 2
+  - x: 4
+    y: 12
+    width: 6
+    height: 1
+  _furniture:
+  - _id: table
+    _kind: 0
+    _size: {x: 3, y: 2}
+    _price: 250
+    _maxBought: 2
     _seats:
-    - {x: 7, y: 13}
-    - {x: 7, y: 16}
-  - _footprint:
-      x: 10
-      y: 14
-      width: 3
-      height: 2
-    _seats:
-    - {x: 11, y: 13}
-    - {x: 11, y: 16}
+    - {x: 1, y: -1}
+    - {x: 1, y: 2}
+  - _id: potted_bamboo
+    _kind: 1
+    _size: {x: 1, y: 1}
+    _price: 40
+    _maxBought: 0
+    _seats: []
+  - _id: paper_lantern
+    _kind: 1
+    _size: {x: 1, y: 1}
+    _price: 60
+    _maxBought: 0
+    _seats: []
+  - _id: bench
+    _kind: 1
+    _size: {x: 2, y: 1}
+    _price: 80
+    _maxBought: 0
+    _seats: []
+  - _id: maneki_neko
+    _kind: 1
+    _size: {x: 1, y: 1}
+    _price: 150
+    _maxBought: 0
+    _seats: []
+  _startingLayout:
+  - _furniture: 0
+    _corner: {x: 6, y: 14}
+    _quarterTurns: 0
+  - _furniture: 0
+    _corner: {x: 10, y: 14}
+    _quarterTurns: 0
   _arrivalDelaySeconds: 4
   _levelOffsetPercents: 280000002d0000000f000000
   _minOrderLevel: 2

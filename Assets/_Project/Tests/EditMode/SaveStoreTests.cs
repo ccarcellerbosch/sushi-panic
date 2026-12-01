@@ -1,8 +1,12 @@
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using SushiPanic.Domain.Save;
+using SushiPanic.Domain.Services;
 using SushiPanic.Game.Save;
+using SushiPanic.Tests.EditMode.Domain;
+using UnityEngine;
 
 namespace SushiPanic.Tests.EditMode
 {
@@ -24,6 +28,7 @@ namespace SushiPanic.Tests.EditMode
         [TearDown]
         public void TearDown()
         {
+            ServiceLocator.Clear();
             if (Directory.Exists(_folder))
             {
                 Directory.Delete(_folder, recursive: true);
@@ -34,6 +39,25 @@ namespace SushiPanic.Tests.EditMode
         public void WithNoFile_ThereIsNoSave()
         {
             Assert.That(_store.TryLoad(out _), Is.False);
+        }
+
+        [Test]
+        public void AFileFromBeforeTheShop_LoadsWithTheStartingFurniture()
+        {
+            // What the previous build wrote: version 1, no furniture. JsonUtility fills in an empty one on reading.
+            ServiceLocator.Clear();
+            SaveData save = new DomainHarness().Saves.Capture();
+            save.Version = 1;
+            string json = Regex.Replace(JsonUtility.ToJson(save), @",""Furniture"":.*\}$", "}");
+            Assume.That(json, Does.Not.Contain("Furniture"));
+            Directory.CreateDirectory(_folder);
+            File.WriteAllText(SavePath, json);
+            ServiceLocator.Clear();
+            var reopened = new DomainHarness();
+
+            Assert.That(_store.TryLoad(out SaveData read), Is.True);
+            Assert.That(() => reopened.Saves.Restore(read), Throws.Nothing);
+            Assert.That(reopened.Floor.Placed.Count, Is.EqualTo(2));
         }
 
         [Test]

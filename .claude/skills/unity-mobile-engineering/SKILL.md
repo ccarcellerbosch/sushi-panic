@@ -323,6 +323,7 @@ Each project writes its budgets down for its reference device: frame rate, main-
 - **Time-based rules work from timestamps,** not from counters ticked every frame. Offline progress then needs no special case: the next tick catches up.
 - **Write to a temporary file, then replace the save.** A kill mid-write then leaves the old save, not half a file. On load, a leftover temporary file means the kill came between the two steps.
 - **A save that can't be loaded never blocks the game.** Set it aside for a bug report, start a new game, and log the reason.
+- **Old saves are recognised by their version number, never by a missing field.** `JsonUtility` fills in an empty object for every serializable field absent from the file, so "null means old save" never fires. Keep a test that loads a real old file, not one built in code.
 - **Save after changes settle, and when the app goes to the background.** Mobile operating systems kill background apps without warning. Writing allocates, so don't write while the player is in the middle of an action.
 
 ## Async

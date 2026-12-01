@@ -175,6 +175,11 @@ Coins are the only currency. Pacing targets for a first session, checked in play
   - A button rotates it 90°; another stores it back in the inventory.
   - A ghost preview shows green or red.
 - **Placement is rejected** if it overlaps another object, covers a reserved cell (board, station front, entrance), or **cuts the path** from the entrance to any table seat (checked with BFS). The rejection message says why.
+  - Reserved: the kitchen side of the floor, the 2 × 2 cells inside the doorway, and the row in front of the stations. A table's seats count as reserved for every other piece.
+  - A table with customers (ordering, eating or walking out) can't be moved or stored, and the last table can't be stored.
+  - Customers keep coming while the player edits.
+- **Buying** puts the piece on the free spot nearest the middle of the dining area on screen and selects it in edit mode, ready to be moved. When the floor is full it waits in the inventory, and the shop offers to place it later.
+- Each table is a customer slot: with the shop's two extra tables, up to four groups eat at once.
 
 **Shop (slice)**
 

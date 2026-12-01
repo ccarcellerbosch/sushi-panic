@@ -79,8 +79,9 @@ namespace SushiPanic.Tests.EditMode
         {
             OrderTable orders = _catalogue.Orders;
 
-            Assert.That(_catalogue.Floor.Tables.Count, Is.EqualTo(2), "two tables at the start (spec §7)");
-            Assert.That(_catalogue.Floor.Tables.Select(table => table.Seats.Count), Is.All.EqualTo(2), "one seat per dish");
+            Assert.That(_catalogue.Floor.StartingLayout.Select(piece => _catalogue.Furniture[piece.Furniture].Id),
+                Is.EqualTo(new[] { "table", "table" }), "two tables at the start (spec §7)");
+            Assert.That(_catalogue.Furniture[0].Seats.Count, Is.EqualTo(2), "one seat per dish");
             Assert.That(orders.Vip.OrdersBefore, Is.EqualTo(3));
             Assert.That(orders.Vip.ChancePercent, Is.EqualTo(15));
             Assert.That(orders.Vip.RewardPercent, Is.EqualTo(300));
@@ -93,6 +94,16 @@ namespace SushiPanic.Tests.EditMode
             Assert.That(orders.FirstOrder, Is.EqualTo(new Item(0, 2)));
             Assert.That(new[] { orders.LevelOffset(39), orders.LevelOffset(40), orders.LevelOffset(84), orders.LevelOffset(85) },
                 Is.EqualTo(new[] { -1, 0, 0, 1 }), "40 % below, 45 % at, 15 % above the best dish");
+        }
+
+        [Test]
+        public void ShippedShop_FollowsTheSpec()
+        {
+            Assert.That(_catalogue.Furniture.Select(piece => piece.Id),
+                Is.EqualTo(new[] { "table", "potted_bamboo", "paper_lantern", "bench", "maneki_neko" }));
+            Assert.That(_catalogue.Furniture.Select(piece => piece.Price), Is.EqualTo(new[] { 250, 40, 60, 80, 150 }));
+            Assert.That(_catalogue.Furniture.Select(piece => piece.MaxBought), Is.EqualTo(new[] { 2, 0, 0, 0, 0 }), "Extra Table (max 2)");
+            Assert.That(_catalogue.TableSlotCount, Is.EqualTo(4), "a customer slot per table, bought ones included");
         }
     }
 }

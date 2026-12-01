@@ -14,6 +14,7 @@ using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
 using SushiPanic.Game.Debugging;
 using SushiPanic.Game.Dishes;
+using SushiPanic.Game.Furniture;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Platform;
 using SushiPanic.Game.Rules;
@@ -46,6 +47,7 @@ namespace SushiPanic.Game
         [Header("Config")]
         [SerializeField] private RulesSettings _rules;
         [SerializeField] private DishCatalogue _dishes;
+        [SerializeField] private FurnitureCatalogue _furniture;
         [SerializeField] private GestureSettings _gestureSettings;
 
         [SerializeField] private AutosaveDriver _autosave;
@@ -122,6 +124,7 @@ namespace SushiPanic.Game
             GameCatalogue catalogue = _rules.ToCatalogue();
             ThrowIfInvalid(nameof(RulesSettings), catalogue.Validate());
             ThrowIfInvalid(nameof(DishCatalogue), _dishes.Validate(catalogue));
+            ThrowIfInvalid(nameof(FurnitureCatalogue), _furniture.Validate(catalogue));
             if (_board.Columns != catalogue.BoardColumns || _board.Rows != catalogue.BoardRows)
             {
                 throw new InvalidOperationException(
@@ -136,7 +139,7 @@ namespace SushiPanic.Game
             ServiceLocator.Register<IBoardService>(
                 new BoardService(catalogue, new MergeBoard(catalogue.BoardColumns, catalogue.BoardRows), clock));
             ServiceLocator.Register<IStationService>(new StationService(catalogue, clock, random));
-            ServiceLocator.Register<IFloorService>(new FloorService(catalogue.Floor));
+            ServiceLocator.Register<IFloorService>(new FloorService(catalogue.Floor, catalogue.Furniture));
             ServiceLocator.Register<IOrderService>(new OrderService(catalogue, clock, random));
             ServiceLocator.Register<ISaveService>(new SaveService(clock));
             ServiceLocator.InitializeAll();
@@ -146,6 +149,7 @@ namespace SushiPanic.Game
         {
             Require(_rules, nameof(_rules));
             Require(_dishes, nameof(_dishes));
+            Require(_furniture, nameof(_furniture));
             Require(_camera, nameof(_camera));
             Require(_cameraRig, nameof(_cameraRig));
             Require(_pointerInput, nameof(_pointerInput));

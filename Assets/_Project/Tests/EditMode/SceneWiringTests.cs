@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using SushiPanic.Game.Furniture;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -15,6 +16,7 @@ namespace SushiPanic.Tests.EditMode
     {
         private const string ScenePath = "Assets/_Project/Scenes/Main.unity";
         private const string ItemPrefabPath = "Assets/_Project/Prefabs/ItemView.prefab";
+        private const string FurnitureCataloguePath = "Assets/_Project/Settings/FurnitureCatalogue.asset";
         private const string ProjectNamespace = "SushiPanic.";
 
         private Scene _scene;
@@ -45,6 +47,23 @@ namespace SushiPanic.Tests.EditMode
 
             var missing = new List<string>();
             CollectUnassigned(prefab, missing);
+            Assert.That(missing, Is.Empty);
+        }
+
+        [Test]
+        public void FurniturePrefabs_HaveNoUnassignedReferences()
+        {
+            var catalogue = AssetDatabase.LoadAssetAtPath<FurnitureCatalogue>(FurnitureCataloguePath);
+            Assert.That(catalogue, Is.Not.Null, $"Missing {FurnitureCataloguePath}. Rebuild the scene.");
+
+            var missing = new List<string>();
+            for (int furniture = 0; furniture < catalogue.Count; furniture++)
+            {
+                FurnitureView prefab = catalogue.Prefab(furniture);
+                Assert.That(prefab, Is.Not.Null, $"Piece {furniture} has no prefab. Rebuild the scene.");
+                CollectUnassigned(prefab.gameObject, missing);
+            }
+
             Assert.That(missing, Is.Empty);
         }
 

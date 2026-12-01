@@ -8,7 +8,7 @@ namespace SushiPanic.Domain.Orders
     /// <summary>
     /// Customers and their orders (spec §7): one group per table, one customer per dish, a new group shortly after a
     /// table empties. Nobody but a VIP runs out of patience, and nothing is ever lost. Tables are identified by their
-    /// index in the floor plan.
+    /// order slot (<see cref="Floor.PlacedFurniture.TableSlot"/>); only a slot with a table on the floor gets customers.
     /// </summary>
     public interface IOrderService : IService, ISaveParticipant
     {
@@ -21,6 +21,7 @@ namespace SushiPanic.Domain.Orders
         /// <summary>A VIP ran out of patience and left without paying. Args: table.</summary>
         event Action<int> OnCustomerLeft;
 
+        /// <summary>Table slots, placed or not: see <see cref="Floor.IFloorService.TableSlotCount"/>.</summary>
         int TableCount { get; }
 
         bool TryGetOrder(int table, out Order order);

@@ -82,11 +82,70 @@ namespace SushiPanic.Tests.EditMode.Domain
         [Test]
         public void ATableWithOneSeat_IsReported_BecauseAnOrderCanBringTwoCustomers()
         {
-            FloorPlan spec = SpecCatalogue.Floor();
-            var oneSeat = new FloorPlan(spec.Columns, spec.Rows, spec.Entrance, spec.Obstacles,
-                new[] { new TableDefinition(spec.Tables[0].Footprint, new[] { spec.Tables[0].Seats[0] }) });
+            FurnitureDefinition[] furniture = SpecCatalogue.Furniture();
+            furniture[SpecCatalogue.Table] = new FurnitureDefinition("table", FurnitureKind.Table, 3, 2, 250, 2, new[] { new FloorCell(1, -1) });
 
-            Assert.That(SpecCatalogue.Create(oneSeat).Validate(), Has.Some.Contains("needs 2 seats"));
+            Assert.That(SpecCatalogue.Create(furniture: furniture).Validate(), Has.Some.Contains("needs 2 seats"));
+        }
+
+        [Test]
+        public void ATableTheShopSellsWithoutLimit_IsReported_BecauseEachTableNeedsAnOrderSlot()
+        {
+            FurnitureDefinition[] furniture = SpecCatalogue.Furniture();
+            furniture[SpecCatalogue.Table] = new FurnitureDefinition("table", FurnitureKind.Table, 3, 2, 250, 0, new[] { new FloorCell(1, -1), new FloorCell(1, 2) });
+
+            Assert.That(SpecCatalogue.Create(furniture: furniture).Validate(), Has.Some.Contains("limit on how many"));
+        }
+
+        [TestCase(0, 1, 40)]
+        [TestCase(1, 0, 40)]
+        [TestCase(1, 1, -1)]
+        public void FurnitureWithoutASize_OrWithANegativePrice_IsReported(int width, int height, int price)
+        {
+            FurnitureDefinition[] furniture = SpecCatalogue.Furniture();
+            furniture[SpecCatalogue.Bamboo] = SpecCatalogue.Decoration("potted_bamboo", width, height, price);
+
+            Assert.That(SpecCatalogue.Create(furniture: furniture).Validate(), Has.Some.Contains("potted_bamboo"));
+        }
+
+        [Test]
+        public void TwoPiecesWithOneId_AreReported()
+        {
+            FurnitureDefinition[] furniture = SpecCatalogue.Furniture();
+            furniture[SpecCatalogue.Lantern] = SpecCatalogue.Decoration("potted_bamboo", 1, 1, 60);
+
+            Assert.That(SpecCatalogue.Create(furniture: furniture).Validate(), Has.Some.Contains("share the id 'potted_bamboo'"));
+        }
+
+        [Test]
+        public void StartingFurnitureThatBreaksThePlacementRules_IsReported()
+        {
+            FloorPlan floor = SpecCatalogue.Floor(SpecCatalogue.TableAt(6, 14), SpecCatalogue.TableAt(0, 5));
+
+            Assert.That(SpecCatalogue.Create(floor).Validate(), Has.Some.Contains("can't stand there: CoversReserved"));
+        }
+
+        [Test]
+        public void AFloorThatStartsWithoutATable_IsReported_BecauseNoCustomerCouldCome()
+        {
+            FloorPlan floor = SpecCatalogue.Floor(new FurniturePlacement(SpecCatalogue.Bamboo, new FloorCell(0, 18), 0));
+
+            Assert.That(SpecCatalogue.Create(floor).Validate(), Has.Some.Contains("starts without a table"));
+        }
+
+        [Test]
+        public void StartingFurnitureTheShopDoesntHave_IsReported()
+        {
+            FloorPlan floor = SpecCatalogue.Floor(new FurniturePlacement(99, new FloorCell(0, 18), 0));
+
+            Assert.That(SpecCatalogue.Create(floor).Validate(), Has.Some.Contains("doesn't have"));
+        }
+
+        [Test]
+        public void TableSlots_AreTheStartingTablesPlusTheOnesTheShopSells()
+        {
+            Assert.That(SpecCatalogue.Create().TableSlotCount, Is.EqualTo(4));
+            Assert.That(SpecCatalogue.Create(SpecCatalogue.OneTableFloor()).TableSlotCount, Is.EqualTo(3));
         }
 
         private static GameCatalogue Catalogue(
@@ -101,6 +160,7 @@ namespace SushiPanic.Tests.EditMode.Domain
                 spec.SpawnTable,
                 upgrades ?? spec.Upgrades,
                 spec.Floor,
+                spec.Furniture,
                 orders ?? spec.Orders);
         }
     }

@@ -4,6 +4,7 @@ using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
 using SushiPanic.Domain.Core;
 using SushiPanic.Domain.Economy;
+using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Gates;
 using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
@@ -11,12 +12,12 @@ using SushiPanic.Domain.Stations;
 
 namespace SushiPanic.Domain.Orders
 {
-    public sealed class OrderService : IOrderService
+    public sealed class OrderService : IOrderService, ITableOccupancy
     {
         private const int NoCell = -1;
 
         private static readonly Type[] DependsOn =
-            { typeof(IWalletService), typeof(IBoardService), typeof(IGateService), typeof(IStationService) };
+            { typeof(IWalletService), typeof(IBoardService), typeof(IGateService), typeof(IStationService), typeof(IFloorService) };
 
         private readonly GameCatalogue _catalogue;
         private readonly OrderTable _rules;
@@ -29,6 +30,7 @@ namespace SushiPanic.Domain.Orders
 
         private IWalletService _wallet;
         private IBoardService _board;
+        private IFloorService _floor;
         private OrderGenerator _generator;
         private int _completedOrders;
         private bool _isFirstOrderPending = true;
@@ -40,12 +42,12 @@ namespace SushiPanic.Domain.Orders
             _random = random ?? throw new ArgumentNullException(nameof(random));
             _rules = catalogue.Orders;
 
-            int tables = catalogue.Floor.Tables.Count;
+            int tables = catalogue.TableSlotCount;
             _orders = new Order?[tables];
             _nextArrivalUtc = new DateTime[tables];
             _vipLeavesUtc = new DateTime[tables];
 
-            // Staggered, so the first customers don't all walk in together.
+            // Staggered, so the first customers don't all walk in together. A slot without a table waits for one.
             DateTime now = clock.UtcNow;
             for (int table = 0; table < tables; table++)
             {
@@ -67,6 +69,15 @@ namespace SushiPanic.Domain.Orders
             _board = ServiceLocator.GetService<IBoardService>();
             _generator = new OrderGenerator(_catalogue, _random, _board,
                 ServiceLocator.GetService<IGateService>(), ServiceLocator.GetService<IStationService>());
+            _floor = ServiceLocator.GetService<IFloorService>();
+            _floor.WatchTables(this);
+            _floor.OnFurniturePlaced += HandleFurniturePlaced;
+        }
+
+        public bool IsTableInUse(int tableSlot)
+        {
+            CheckTable(tableSlot);
+            return _orders[tableSlot].HasValue;
         }
 
         public bool TryGetOrder(int table, out Order order)
@@ -162,7 +173,7 @@ namespace SushiPanic.Domain.Orders
                     continue;
                 }
 
-                if (now >= _nextArrivalUtc[table])
+                if (now >= _nextArrivalUtc[table] && _floor.TryGetTable(table, out _))
                 {
                     Order order = _isFirstOrderPending ? _generator.FirstOrder() : _generator.NewOrder(_completedOrders);
                     _isFirstOrderPending = false;
@@ -210,18 +221,20 @@ namespace SushiPanic.Domain.Orders
             };
         }
 
-        // A VIP whose patience ran out while the app was closed leaves on the next tick.
+        // A VIP whose patience ran out while the app was closed leaves on the next tick. A save from before the shop
+        // sold tables has fewer table slots; the new ones keep their fresh state.
         public void ReadFrom(SaveData save)
         {
             OrderProgressSave progress = save.Orders;
-            SaveDataException.Require(progress?.Tables != null && progress.Tables.Length == _orders.Length,
+            SaveDataException.Require(progress?.Tables != null && progress.Tables.Length <= _orders.Length,
                 "The save's tables don't match the floor.");
             SaveDataException.Require(progress.CompletedOrders >= 0, "The save has a negative order count.");
 
-            for (int table = 0; table < _orders.Length; table++)
+            for (int table = 0; table < progress.Tables.Length; table++)
             {
                 TableSave entry = progress.Tables[table];
                 SaveDataException.Require(entry != null, "The save has a table without its state.");
+                SaveDataException.Require(!entry.HasOrder || _floor.TryGetTable(table, out _), "The save has customers at a table that isn't there.");
                 _orders[table] = entry.HasOrder ? ReadOrder(entry) : (Order?)null;
                 _nextArrivalUtc[table] = ReadTime(entry.NextArrivalUtcTicks);
                 _vipLeavesUtc[table] = ReadTime(entry.VipLeavesUtcTicks);
@@ -233,6 +246,11 @@ namespace SushiPanic.Domain.Orders
 
         public void Dispose()
         {
+            if (_floor != null)
+            {
+                _floor.OnFurniturePlaced -= HandleFurniturePlaced;
+            }
+
             OnCustomerArrived = null;
             OnOrderServed = null;
             OnCustomerLeft = null;
@@ -308,6 +326,15 @@ namespace SushiPanic.Domain.Orders
         {
             SaveDataException.Require(ticks >= DateTime.MinValue.Ticks && ticks <= DateTime.MaxValue.Ticks, "The save has a time that isn't a date.");
             return new DateTime(ticks, DateTimeKind.Utc);
+        }
+
+        // A new table gets its first customers after the usual wait.
+        private void HandleFurniturePlaced(PlacedFurniture furniture)
+        {
+            if (furniture.IsTable)
+            {
+                _nextArrivalUtc[furniture.TableSlot] = _clock.UtcNow + _rules.ArrivalDelay;
+            }
         }
 
         private void FreeTable(int table)

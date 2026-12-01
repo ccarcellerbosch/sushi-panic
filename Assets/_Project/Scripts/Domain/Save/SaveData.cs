@@ -10,7 +10,10 @@ namespace SushiPanic.Domain.Save
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
+
+        /// <summary>Version 2 added <see cref="Furniture"/>; a version 1 save loads with the starting furniture.</summary>
+        public const int FirstVersionWithFurniture = 2;
 
         public int Version = CurrentVersion;
         public long SavedAtUtcTicks;
@@ -27,5 +30,8 @@ namespace SushiPanic.Domain.Save
 
         public StationSave[] Stations = Array.Empty<StationSave>();
         public OrderProgressSave Orders = new OrderProgressSave();
+
+        /// <summary>Not in a version 1 save; whatever a reader fills in there is ignored.</summary>
+        public FurnitureSave Furniture;
     }
 }

@@ -5,49 +5,44 @@ using System.Linq;
 namespace SushiPanic.Domain.Floor
 {
     /// <summary>
-    /// The restaurant floor as authored (spec §7 and §9): grid size, the entrance, fixed obstacles (board, stations,
-    /// sell bin) and the tables with their seats.
+    /// The restaurant floor as authored (spec §9): grid size, the entrance, fixed furniture customers walk around
+    /// (board, stations, sell bin), cells nothing may cover, and the furniture a new game starts with.
     /// </summary>
     public sealed class FloorPlan
     {
         private readonly FloorRect[] _obstacles;
-        private readonly TableDefinition[] _tables;
+        private readonly FloorRect[] _reserved;
+        private readonly FurniturePlacement[] _startingLayout;
 
-        public FloorPlan(int columns, int rows, FloorCell entrance, IEnumerable<FloorRect> obstacles, IEnumerable<TableDefinition> tables)
+        public FloorPlan(int columns, int rows, FloorCell entrance, IEnumerable<FloorRect> obstacles, IEnumerable<FloorRect> reserved,
+            IEnumerable<FurniturePlacement> startingLayout)
         {
             Columns = columns;
             Rows = rows;
             Entrance = entrance;
             _obstacles = obstacles?.ToArray() ?? throw new ArgumentNullException(nameof(obstacles));
-            _tables = tables?.ToArray() ?? throw new ArgumentNullException(nameof(tables));
+            _reserved = reserved?.ToArray() ?? throw new ArgumentNullException(nameof(reserved));
+            _startingLayout = startingLayout?.ToArray() ?? throw new ArgumentNullException(nameof(startingLayout));
         }
 
         public int Columns { get; }
         public int Rows { get; }
 
-        /// <summary>Where customers come in and go out.</summary>
+        /// <summary>Where customers come in and go out. Always reserved.</summary>
         public FloorCell Entrance { get; }
 
+        /// <summary>Fixed furniture: blocked for walking and placing.</summary>
         public IReadOnlyList<FloorRect> Obstacles => _obstacles;
-        public IReadOnlyList<TableDefinition> Tables => _tables;
 
-        /// <summary>A grid with the obstacles and the tables blocked.</summary>
-        public FloorGrid CreateGrid()
-        {
-            var grid = new FloorGrid(Columns, Rows);
-            foreach (FloorRect obstacle in _obstacles)
-            {
-                grid.Block(obstacle);
-            }
+        /// <summary>Walkable cells no furniture may cover, such as the doorway and the station fronts.</summary>
+        public IReadOnlyList<FloorRect> Reserved => _reserved;
 
-            foreach (TableDefinition table in _tables)
-            {
-                grid.Block(table.Footprint);
-            }
+        public IReadOnlyList<FurniturePlacement> StartingLayout => _startingLayout;
 
-            return grid;
-        }
-
+        /// <summary>
+        /// Checks the plan's own shape. Whether the starting furniture fits is checked with the furniture catalogue,
+        /// by <see cref="Catalogue.GameCatalogue.Validate"/>.
+        /// </summary>
         public void Validate(ICollection<string> problems)
         {
             if (Columns < 2 || Rows < 2)
@@ -56,61 +51,16 @@ namespace SushiPanic.Domain.Floor
                 return;
             }
 
-            if (_tables.Length == 0)
+            if (Entrance.X < 0 || Entrance.X >= Columns || Entrance.Y < 0 || Entrance.Y >= Rows)
             {
-                problems.Add("The floor has no tables.");
+                problems.Add($"The entrance {Entrance} is off the floor.");
             }
 
-            for (int table = 0; table < _tables.Length; table++)
-            {
-                IReadOnlyList<FloorCell> seats = _tables[table].Seats;
-                if (seats.Count == 0)
-                {
-                    problems.Add($"Table {table} has no seats.");
-                }
-
-                if (seats.Distinct().Count() != seats.Count)
-                {
-                    problems.Add($"Table {table} has two seats on the same cell.");
-                }
-            }
-
-            bool fitsTheFloor = true;
-            foreach (FloorRect area in _obstacles.Concat(_tables.Select(table => table.Footprint)))
+            foreach (FloorRect area in _obstacles.Concat(_reserved))
             {
                 if (!area.IsInside(Columns, Rows))
                 {
-                    problems.Add($"An obstacle or table at {new FloorCell(area.X, area.Y)} is off the floor.");
-                    fitsTheFloor = false;
-                }
-            }
-
-            if (fitsTheFloor)
-            {
-                ValidatePaths(problems);
-            }
-        }
-
-        // Every seat must be reachable from the entrance, or a customer would wait forever (spec §9).
-        private void ValidatePaths(ICollection<string> problems)
-        {
-            FloorGrid grid = CreateGrid();
-            if (!grid.IsWalkable(Entrance))
-            {
-                problems.Add($"The entrance {Entrance} is blocked or off the floor.");
-                return;
-            }
-
-            var finder = new PathFinder(grid);
-            var path = new List<FloorCell>();
-            for (int table = 0; table < _tables.Length; table++)
-            {
-                foreach (FloorCell seat in _tables[table].Seats)
-                {
-                    if (!finder.TryFindPath(Entrance, seat, path))
-                    {
-                        problems.Add($"The seat of table {table} at {seat} can't be reached from the entrance.");
-                    }
+                    problems.Add($"An obstacle or reserved area at {new FloorCell(area.X, area.Y)} is off the floor.");
                 }
             }
         }

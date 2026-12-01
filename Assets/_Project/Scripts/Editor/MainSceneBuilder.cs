@@ -8,6 +8,7 @@ using SushiPanic.Game.Debugging;
 using SushiPanic.Game.Dining;
 using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
+using SushiPanic.Game.Furniture;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Rules;
 using SushiPanic.Game.Save;
@@ -68,7 +69,7 @@ namespace SushiPanic.Editor
             DiningFloor floor = DiningBuilder.CreateFloor(rules.Floor);
             CreateEnvironment(palette, doorwayZ: floor.CellCenter(rules.Floor.Entrance).z);
             var bubbleLooks = new OrderBubbleBuilder.Looks(palette.Bubble, palette.BubbleReady, palette.Tick, palette.VipTimer, palette.TimerTrack);
-            OrderBubble[] bubbles = DiningBuilder.CreateTables(rules.Floor, floor, palette, bubbleLooks);
+            OrderBubble[] bubbles = DiningBuilder.CreateBubbles(rules.TableSlotCount, bubbleLooks);
 
             BoardGrid board = GameplayBuilder.CreateBoard(rules, palette);
 
@@ -77,20 +78,26 @@ namespace SushiPanic.Editor
 
             SellBinView sellBin = GameplayBuilder.CreateSellBin(palette, feel);
             DishCatalogue dishes = GameplayBuilder.CreateDishCatalogue(rules);
+            FurnitureCatalogue furniture = FurnitureBuilder.CreateCatalogue(rules, palette, feel);
 
             // Later siblings draw on top: the panels cover the HUD and the toasts.
             RectTransform ui = UiBuilder.CreateCanvas();
             HudBuilder.BuildCoinCounter(ui, feel);
+            FurnitureUiBuilder.HudButtons hudButtons = FurnitureUiBuilder.BuildHudButtons(ui);
+            EditModeView editMode = FurnitureUiBuilder.BuildEditBar(ui, hudButtons);
             UiBuilder.BuildUndoToast(ui);
             MessageToastView toast = UiBuilder.BuildMessageToast(ui);
             UiBuilder.BuildNewDishBanner(ui, dishes, feel);
             StationPanelView stationPanel = StationPanelBuilder.Build(ui, dishes, feel);
+            FurnitureUiBuilder.BuildShopPanel(ui, hudButtons, rules, furniture, editMode, feel);
             GatePromptView gatePrompt = UiBuilder.BuildGatePrompt(ui, dishes, feel);
 
             GameplayBuilder.CreateStations(rules, board, palette, feel, camera, stationPanel);
 
             CustomerView customer = CatPrefabBuilder.Build(palette.Furs[0], palette.CatEyes, palette.Sunglasses);
             DiningView dining = DiningBuilder.CreateView(floor, customer, bubbles, dishes, feel, toast, camera, palette.Furs, palette.FurWhite);
+            FurnitureLayoutView furnitureLayout = FurnitureBuilder.CreateLayoutView(floor, furniture, feel, editMode);
+            FurnitureUiBuilder.WireEditMode(editMode, furnitureLayout, floor, dining, furniture, toast, camera);
             GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dining, dishes, feel, camera, palette);
             new GameObject("Rules Ticker").AddComponent<RulesTicker>();
             var autosave = new GameObject("Autosave").AddComponent<AutosaveDriver>();
@@ -102,6 +109,7 @@ namespace SushiPanic.Editor
             var bootstrap = new GameObject("GameBootstrap").AddComponent<GameBootstrap>();
             SerializedFields.Set(bootstrap, "_rules", rulesSettings);
             SerializedFields.Set(bootstrap, "_dishes", dishes);
+            SerializedFields.Set(bootstrap, "_furniture", furniture);
             SerializedFields.Set(bootstrap, "_autosave", autosave);
             SerializedFields.Set(bootstrap, "_camera", camera);
             SerializedFields.Set(bootstrap, "_cameraRig", cameraRig);
