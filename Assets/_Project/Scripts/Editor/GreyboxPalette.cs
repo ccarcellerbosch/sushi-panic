@@ -20,6 +20,8 @@ namespace SushiPanic.Editor
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private const string EmissionKeyword = "_EMISSION";
 
         public readonly Material Base = Get("Base", new Color32(74, 68, 84, 255));
         public readonly Material Floor = Get("Floor", new Color32(201, 138, 85, 255));
@@ -40,6 +42,18 @@ namespace SushiPanic.Editor
         public readonly Material TimerTrack = Get("TimerTrack", new Color32(70, 60, 70, 255));
         public readonly Material Sunglasses = Get("Sunglasses", new Color32(20, 20, 26, 255));
         public readonly Material WantedBadge = Get("WantedBadge", new Color32(255, 196, 40, 255));
+        public readonly Material Bamboo = Get("Bamboo", new Color32(104, 158, 74, 255));
+        public readonly Material Terracotta = Get("Terracotta", new Color32(186, 98, 62, 255));
+        public readonly Material DarkWood = Get("DarkWood", new Color32(82, 50, 38, 255));
+        public readonly Material Gold = Get("Gold", new Color32(240, 190, 60, 255));
+        public readonly Material Collar = Get("Collar", new Color32(208, 52, 48, 255));
+
+        /// <summary>Warm paper that glows on its own, so the lantern reads as lit at night.</summary>
+        public readonly Material LanternGlow = Glowing(Get("LanternGlow", new Color32(255, 214, 150, 255)), new Color(1.4f, 0.85f, 0.4f));
+
+        /// <summary>The footprint under a selected piece: where it may stand, and where it may not.</summary>
+        public readonly Material FootprintAllowed = Get("FootprintAllowed", new Color32(96, 200, 110, 255));
+        public readonly Material FootprintRefused = Get("FootprintRefused", new Color32(226, 76, 64, 255));
 
         /// <summary>VIP fur: always white, so their dark sunglasses show.</summary>
         public Material FurWhite => Furs[2];
@@ -69,6 +83,15 @@ namespace SushiPanic.Editor
             }
 
             return materials;
+        }
+
+        private static Material Glowing(Material material, Color emission)
+        {
+            material.EnableKeyword(EmissionKeyword);
+            material.SetColor(EmissionColorId, emission);
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static Material Get(string name, Color color)

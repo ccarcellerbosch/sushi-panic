@@ -66,11 +66,29 @@ namespace SushiPanic.Game.Rules
             new RectInt(4, 8, 6, 4),
             new RectInt(11, 6, 2, 2),
         };
-        [Tooltip("Seat 0 is in front of the table, seat 1 behind it: an order of two dishes brings two customers.")]
-        [SerializeField] private Table[] _diningTables =
+        [Tooltip("Walkable cells no furniture may cover: the kitchen side, the doorway and the station fronts. The entrance always is.")]
+        [SerializeField] private RectInt[] _reserved =
         {
-            new Table(new RectInt(6, 14, 3, 2), new Vector2Int(7, 13), new Vector2Int(7, 16)),
-            new Table(new RectInt(10, 14, 3, 2), new Vector2Int(11, 13), new Vector2Int(11, 16)),
+            new RectInt(0, 0, 14, 12),
+            new RectInt(12, 12, 2, 2),
+            new RectInt(4, 12, 6, 1),
+        };
+
+        [Header("Furniture and shop (spec §9). Seats are cells next to the piece, counted from its unturned corner")]
+        [Tooltip("Seat 0 is in front of a table, seat 1 behind it: an order of two dishes brings two customers. No limit = 0.")]
+        [SerializeField] private Furniture[] _furniture =
+        {
+            new Furniture("table", FurnitureKind.Table, new Vector2Int(3, 2), 250, 2, new Vector2Int(1, -1), new Vector2Int(1, 2)),
+            new Furniture("potted_bamboo", FurnitureKind.Decoration, new Vector2Int(1, 1), 40, 0),
+            new Furniture("paper_lantern", FurnitureKind.Decoration, new Vector2Int(1, 1), 60, 0),
+            new Furniture("bench", FurnitureKind.Decoration, new Vector2Int(2, 1), 80, 0),
+            new Furniture("maneki_neko", FurnitureKind.Decoration, new Vector2Int(1, 1), 150, 0),
+        };
+        [Tooltip("The furniture a new game starts with: index in the list above, corner cell and quarter turns.")]
+        [SerializeField] private StartingPiece[] _startingLayout =
+        {
+            new StartingPiece(0, new Vector2Int(6, 14), 0),
+            new StartingPiece(0, new Vector2Int(10, 14), 0),
         };
 
         [Header("Customers and orders (spec §7)")]
@@ -110,7 +128,9 @@ namespace SushiPanic.Game.Rules
                 _floorRows,
                 ToCell(_entrance),
                 _obstacles.Select(ToRect),
-                _diningTables.Select(table => table.ToDefinition())),
+                _reserved.Select(ToRect),
+                _startingLayout.Select(piece => piece.ToPlacement())),
+            _furniture.Select(piece => piece.ToDefinition()),
             new OrderTable(
                 TimeSpan.FromSeconds(_arrivalDelaySeconds),
                 _levelOffsetPercents,
@@ -189,19 +209,45 @@ namespace SushiPanic.Game.Rules
         }
 
         [Serializable]
-        private sealed class Table
+        private sealed class Furniture
         {
-            [SerializeField] private RectInt _footprint;
-            [Tooltip("The walkable cells where customers sit, next to the table.")]
+            [SerializeField] private string _id;
+            [SerializeField] private FurnitureKind _kind;
+            [SerializeField] private Vector2Int _size;
+            [SerializeField, Min(0)] private int _price;
+            [SerializeField, Min(0)] private int _maxBought;
+            [Tooltip("Where customers sit; a table needs one seat per dish an order can hold.")]
             [SerializeField] private Vector2Int[] _seats;
 
-            public Table(RectInt footprint, params Vector2Int[] seats)
+            public Furniture(string id, FurnitureKind kind, Vector2Int size, int price, int maxBought, params Vector2Int[] seats)
             {
-                _footprint = footprint;
+                _id = id;
+                _kind = kind;
+                _size = size;
+                _price = price;
+                _maxBought = maxBought;
                 _seats = seats;
             }
 
-            public TableDefinition ToDefinition() => new TableDefinition(ToRect(_footprint), _seats.Select(ToCell));
+            public FurnitureDefinition ToDefinition() =>
+                new FurnitureDefinition(_id, _kind, _size.x, _size.y, _price, _maxBought, _seats.Select(ToCell));
+        }
+
+        [Serializable]
+        private sealed class StartingPiece
+        {
+            [SerializeField, Min(0)] private int _furniture;
+            [SerializeField] private Vector2Int _corner;
+            [SerializeField, Range(0, 3)] private int _quarterTurns;
+
+            public StartingPiece(int furniture, Vector2Int corner, int quarterTurns)
+            {
+                _furniture = furniture;
+                _corner = corner;
+                _quarterTurns = quarterTurns;
+            }
+
+            public FurniturePlacement ToPlacement() => new FurniturePlacement(_furniture, ToCell(_corner), _quarterTurns);
         }
 
         [Serializable]

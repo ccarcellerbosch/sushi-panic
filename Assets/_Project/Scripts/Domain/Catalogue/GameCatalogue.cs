@@ -9,8 +9,8 @@ using SushiPanic.Domain.Orders;
 namespace SushiPanic.Domain.Catalogue
 {
     /// <summary>
-    /// Every authored number the rules need: board size, chains, gates, stations, spawn table, upgrades, the floor
-    /// and the orders.
+    /// Every authored number the rules need: board size, chains, gates, stations, spawn table, upgrades, the floor,
+    /// the furniture and the orders.
     /// Built once at start-up from the settings assets; the services treat it as read-only.
     /// </summary>
     public sealed class GameCatalogue
@@ -20,6 +20,7 @@ namespace SushiPanic.Domain.Catalogue
 
         private readonly ChainDefinition[] _chains;
         private readonly StationDefinition[] _stations;
+        private readonly FurnitureDefinition[] _furniture;
 
         public GameCatalogue(
             int boardColumns,
@@ -29,6 +30,7 @@ namespace SushiPanic.Domain.Catalogue
             SpawnTable spawnTable,
             UpgradeTable upgrades,
             FloorPlan floor,
+            IEnumerable<FurnitureDefinition> furniture,
             OrderTable orders)
         {
             BoardColumns = boardColumns;
@@ -38,6 +40,7 @@ namespace SushiPanic.Domain.Catalogue
             SpawnTable = spawnTable ?? throw new ArgumentNullException(nameof(spawnTable));
             Upgrades = upgrades ?? throw new ArgumentNullException(nameof(upgrades));
             Floor = floor ?? throw new ArgumentNullException(nameof(floor));
+            _furniture = furniture?.ToArray() ?? throw new ArgumentNullException(nameof(furniture));
             Orders = orders ?? throw new ArgumentNullException(nameof(orders));
         }
 
@@ -48,6 +51,10 @@ namespace SushiPanic.Domain.Catalogue
         public SpawnTable SpawnTable { get; }
         public UpgradeTable Upgrades { get; }
         public FloorPlan Floor { get; }
+        public IReadOnlyList<FurnitureDefinition> Furniture => _furniture;
+
+        /// <summary>Order slots: one per starting table and one per table the shop can sell. Needs a valid catalogue.</summary>
+        public int TableSlotCount => FloorLayout.CountTableSlots(Floor, _furniture);
         public OrderTable Orders { get; }
 
         /// <summary>Checks the data against the rules of the spec. Returns one readable line per problem; empty means valid.</summary>
@@ -70,20 +77,16 @@ namespace SushiPanic.Domain.Catalogue
                 problems.Add("The spawn table needs one row per quality upgrade level.");
             }
 
+            int floorProblems = problems.Count;
             Floor.Validate(problems);
-            Orders.Validate(problems);
-            ValidateOrdersAgainstChains(problems);
-
-            // An order brings one customer per dish, and each needs a seat.
-            for (int table = 0; table < Floor.Tables.Count; table++)
+            bool isFurnitureValid = ValidateFurniture(problems);
+            if (problems.Count == floorProblems && isFurnitureValid)
             {
-                if (Floor.Tables[table].Seats.Count < Order.MaxDishes)
-                {
-                    problems.Add("Table " + table.ToString(CultureInfo.InvariantCulture) + " needs " +
-                                 Order.MaxDishes.ToString(CultureInfo.InvariantCulture) + " seats, one per dish an order can hold.");
-                }
+                ValidateStartingLayout(problems);
             }
 
+            Orders.Validate(problems);
+            ValidateOrdersAgainstChains(problems);
             return problems;
         }
 
@@ -171,6 +174,66 @@ namespace SushiPanic.Domain.Catalogue
             foreach (string duplicate in Duplicates(_stations.Select(station => station.Id)))
             {
                 problems.Add("Two stations share the id '" + duplicate + "'.");
+            }
+        }
+
+        private bool ValidateFurniture(ICollection<string> problems)
+        {
+            int before = problems.Count;
+            foreach (FurnitureDefinition piece in _furniture)
+            {
+                string name = "Furniture '" + piece.Id + "'";
+                if (string.IsNullOrWhiteSpace(piece.Id) || piece.Width < 1 || piece.Height < 1 || piece.Price < 0 || piece.MaxBought < 0)
+                {
+                    problems.Add(name + " needs an id, a size of at least 1 x 1, and no negative price or limit.");
+                }
+
+                // An order brings one customer per dish, and each needs a seat. A table also opens an order slot, so
+                // the shop must limit how many it sells.
+                if (piece.IsTable && (piece.Seats.Count < Order.MaxDishes || piece.MaxBought == 0))
+                {
+                    problems.Add(name + " needs " + Order.MaxDishes.ToString(CultureInfo.InvariantCulture) +
+                                 " seats and a limit on how many the shop sells.");
+                }
+            }
+
+            foreach (string duplicate in Duplicates(_furniture.Select(piece => piece.Id)))
+            {
+                problems.Add("Two pieces of furniture share the id '" + duplicate + "'.");
+            }
+
+            return problems.Count == before;
+        }
+
+        // The starting furniture goes in one piece at a time, under the same rules as the player's.
+        private void ValidateStartingLayout(ICollection<string> problems)
+        {
+            var layout = new FloorLayout(Floor, _furniture);
+            bool hasTable = false;
+            int id = FloorLayout.NoId;
+            foreach (FurniturePlacement placement in Floor.StartingLayout)
+            {
+                if (placement.Furniture < 0 || placement.Furniture >= _furniture.Length)
+                {
+                    problems.Add("The starting furniture names a piece the shop doesn't have.");
+                    return;
+                }
+
+                PlacementCheck check = layout.Check(placement, FloorLayout.NoId);
+                if (check != PlacementCheck.Allowed)
+                {
+                    problems.Add($"The starting '{_furniture[placement.Furniture].Id}' at {placement.Origin} can't stand there: {check}.");
+                    return;
+                }
+
+                bool isTable = _furniture[placement.Furniture].IsTable;
+                hasTable |= isTable;
+                layout.Add(new PlacedFurniture(++id, placement, isTable ? 0 : PlacedFurniture.NoTable));
+            }
+
+            if (!hasTable)
+            {
+                problems.Add("The floor starts without a table, so no customer could come.");
             }
         }
 

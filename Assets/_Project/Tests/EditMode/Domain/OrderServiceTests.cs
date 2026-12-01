@@ -4,6 +4,7 @@ using NUnit.Framework;
 using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
 using SushiPanic.Domain.Core;
+using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Stations;
@@ -68,6 +69,35 @@ namespace SushiPanic.Tests.EditMode.Domain
             AdvanceAndTick(DelaySeconds);
             Assert.That(_game.Orders.TryGetOrder(SecondTable, out _), Is.True);
             Assert.That(_events, Is.EqualTo(new[] { "arrived 0", "arrived 1" }));
+        }
+
+        [Test]
+        public void ASlotWithoutATable_NeverGetsCustomers()
+        {
+            _game = new DomainHarness();
+
+            AdvanceAndTick(DelaySeconds * 10);
+
+            Assert.That(_game.Orders.TableCount, Is.EqualTo(4), "two starting tables and two for sale");
+            Assert.That(_game.Orders.TryGetOrder(2, out _), Is.False);
+            Assert.That(_game.Orders.TryGetOrder(3, out _), Is.False);
+        }
+
+        [Test]
+        public void ABoughtTable_GetsCustomers_AfterTheUsualWait()
+        {
+            _game = new DomainHarness();
+            AdvanceAndTick(DelaySeconds * 10);
+            _game.Wallet.Add(SpecCatalogue.TablePrice);
+            _game.Floor.Buy(SpecCatalogue.Table);
+            _game.Floor.Place(SpecCatalogue.TableAt(1, 16), out PlacedFurniture table);
+            Listen();
+
+            AdvanceAndTick(DelaySeconds - 0.1);
+            Assert.That(_game.Orders.TryGetOrder(table.TableSlot, out _), Is.False);
+
+            AdvanceAndTick(0.1);
+            Assert.That(_events, Is.EqualTo(new[] { "arrived 2" }));
         }
 
         // Best discovered sushi is 4 and Nori is bought, so levels up to 5 are reachable.

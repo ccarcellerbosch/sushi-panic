@@ -10,6 +10,7 @@ namespace SushiPanic.Tests.EditMode.Domain
         private FloorGrid _grid;
         private PathFinder _finder;
         private List<FloorCell> _path;
+        private bool[] _blocked;
 
         [SetUp]
         public void SetUp()
@@ -17,6 +18,7 @@ namespace SushiPanic.Tests.EditMode.Domain
             _grid = new FloorGrid(5, 5);
             _finder = new PathFinder(_grid);
             _path = new List<FloorCell>(_grid.CellCount);
+            _blocked = new bool[_grid.CellCount];
         }
 
         [Test]
@@ -29,7 +31,7 @@ namespace SushiPanic.Tests.EditMode.Domain
         [Test]
         public void AWall_IsWalkedAround_ByTheShortestWay()
         {
-            _grid.Block(new FloorRect(2, 0, 1, 4));
+            Block(new FloorRect(2, 0, 1, 4));
             _finder = new PathFinder(_grid);
 
             Assert.That(_finder.TryFindPath(Cell(0, 0), Cell(4, 0), _path), Is.True);
@@ -42,7 +44,7 @@ namespace SushiPanic.Tests.EditMode.Domain
         [Test]
         public void AWalledInGoal_HasNoPath()
         {
-            _grid.Block(new FloorRect(3, 0, 1, 5));
+            Block(new FloorRect(3, 0, 1, 5));
             _finder = new PathFinder(_grid);
 
             Assert.That(_finder.TryFindPath(Cell(0, 0), Cell(4, 4), _path), Is.False);
@@ -52,7 +54,7 @@ namespace SushiPanic.Tests.EditMode.Domain
         [Test]
         public void ABlockedOrOffFloorEnd_HasNoPath()
         {
-            _grid.Block(new FloorRect(4, 4, 1, 1));
+            Block(new FloorRect(4, 4, 1, 1));
             _finder = new PathFinder(_grid);
 
             Assert.That(_finder.TryFindPath(Cell(0, 0), Cell(4, 4), _path), Is.False);
@@ -78,7 +80,7 @@ namespace SushiPanic.Tests.EditMode.Domain
         [Test]
         public void ManySearchesInARow_StayCorrect()
         {
-            _grid.Block(new FloorRect(2, 1, 1, 4));
+            Block(new FloorRect(2, 1, 1, 4));
             _finder = new PathFinder(_grid);
 
             for (int search = 0; search < 1000; search++)
@@ -93,7 +95,7 @@ namespace SushiPanic.Tests.EditMode.Domain
         [Test]
         public void Searching_AllocatesNothing()
         {
-            _grid.Block(new FloorRect(2, 0, 1, 4));
+            Block(new FloorRect(2, 0, 1, 4));
             _finder = new PathFinder(_grid);
 
             NoAllocation.Assert(() => _finder.TryFindPath(Cell(0, 0), Cell(4, 0), _path));
@@ -113,5 +115,19 @@ namespace SushiPanic.Tests.EditMode.Domain
         }
 
         private static FloorCell Cell(int x, int y) => new FloorCell(x, y);
+
+        // The grid takes a whole layout at once, as the floor service writes it.
+        private void Block(FloorRect area)
+        {
+            for (int y = area.Y; y < area.Y + area.Height; y++)
+            {
+                for (int x = area.X; x < area.X + area.Width; x++)
+                {
+                    _blocked[_grid.IndexOf(new FloorCell(x, y))] = true;
+                }
+            }
+
+            _grid.Load(_blocked);
+        }
     }
 }

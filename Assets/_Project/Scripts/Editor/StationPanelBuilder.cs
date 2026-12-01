@@ -142,12 +142,5 @@ namespace SushiPanic.Editor
             SerializedFields.Set(view, "_shake", Shake(buy));
             return view;
         }
-
-        private static ButtonShake Shake(Button button)
-        {
-            var shake = button.gameObject.AddComponent<ButtonShake>();
-            SerializedFields.Set(shake, "_target", button.transform);
-            return shake;
-        }
     }
 }

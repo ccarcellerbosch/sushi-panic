@@ -15,8 +15,9 @@ Portfolio project focused on gameplay architecture, mobile performance and game 
 | M3 · Domain core | ✅ Done |
 | M4 · Merge loop in 3D, Feel module, pooling | ✅ Done |
 | M5 · Cats, orders, serving, HUD | ✅ Done |
-| M6 · Upgrades, Noodle unlock, new-dish banner, save | 🔄 In progress |
-| M7–M10 | ⏳ Planned |
+| M6 · Upgrades, Noodle unlock, new-dish banner, save | ✅ Done |
+| M7 · Edit mode, shop, placement validation | 🔄 In progress |
+| M8–M10 | ⏳ Planned |
 
 ## Tech
 
@@ -40,7 +41,7 @@ Highlights so far:
 - **Exact orthographic camera maths:** pan and pinch keep the world point under the finger fixed, solved analytically instead of with raycasts.
 - **Scene built from code:** the greybox layout lives in `MainSceneBuilder`, so it is reviewable in diffs and rebuildable at will.
 - **Rules apart from presentation:** the board, stations, gates, wallet, orders and floor are plain C# services. Views only mirror their events, so every rule is unit-tested without a scene.
-- **One floor grid for everything:** customer cats walk paths from an allocation-free A* on the same grid that will validate furniture placement. The scene builds the tables from that data.
+- **One floor layout for placement and paths:** a piece can't overlap, cover the doorway or a station front, or cut any seat off from the entrance (a BFS flood on fixed buffers, cheap enough for every finger move). Customer cats walk an allocation-free A* on the grid that same layout writes, so no layout the player builds can strand a customer.
 - **Procedural characters:** the cats hop, breathe, eat and cheer through a few lines of maths, with no rig and no animation clips.
 - **Saves that can't break the game:** every service writes and checks its own part of a versioned save. Files are replaced atomically, and a damaged save is set aside instead of crashing. Stations recharge from UTC timestamps, so offline time needs no special case.
 - **Zero allocations while playing, proven by tests:** dragging, merging, tapping and item motion are checked with Unity's GC-allocation constraint, and the development build shows bytes allocated per frame.

@@ -32,7 +32,7 @@ namespace SushiPanic.Tests.EditMode.Domain
             Gates = new GateService(Catalogue.Chains);
             Board = new BoardService(Catalogue, Grid, Clock);
             Stations = new StationService(Catalogue, Clock, random ?? new Pcg32Random(2026UL));
-            Floor = new FloorService(Catalogue.Floor);
+            Floor = new FloorService(Catalogue.Floor, Catalogue.Furniture);
             Orders = new OrderService(Catalogue, Clock, orderRandom ?? new Pcg32Random(2027UL));
             Saves = new SaveService(Clock);
 

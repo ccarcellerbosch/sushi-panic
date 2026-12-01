@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d65c531fe776871498b3f60686e426fb, type: 3}
+  m_Name: FurnitureCatalogue
+  m_EditorClassIdentifier: 
+  _pieces:
+  - _id: table
+    _displayName: Table
+    _prefab: {fileID: 6715156358164190183, guid: 24b9ef2b640692d41a1f7c38b53f213b, type: 3}
+  - _id: potted_bamboo
+    _displayName: Potted Bamboo
+    _prefab: {fileID: 8271308811900961469, guid: 004569941212413479cef4b693076357, type: 3}
+  - _id: paper_lantern
+    _displayName: Paper Lantern
+    _prefab: {fileID: 6524646724895341841, guid: 6a7664733c1a2b340881dadcb9a097cb, type: 3}
+  - _id: bench
+    _displayName: Bench
+    _prefab: {fileID: 6512627862881295225, guid: caef8eb2db3343b48989ac1a06b64448, type: 3}
+  - _id: maneki_neko
+    _displayName: Maneki-neko
+    _prefab: {fileID: 327689248860910284, guid: 7fc320373cf1a784f9cf8033036727c1, type: 3}

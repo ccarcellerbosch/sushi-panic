@@ -14,11 +14,13 @@ namespace SushiPanic.Game.Feedback
         [SerializeField] private SellBinFeel _sellBin = new SellBinFeel();
         [SerializeField] private UiFeel _ui = new UiFeel();
         [SerializeField] private CatFeel _cat = new CatFeel();
+        [SerializeField] private FurnitureFeel _furniture = new FurnitureFeel();
 
         public ItemFeel Item => _item;
         public StationFeel Station => _station;
         public SellBinFeel SellBin => _sellBin;
         public UiFeel Ui => _ui;
         public CatFeel Cat => _cat;
+        public FurnitureFeel Furniture => _furniture;
     }
 }

@@ -30,6 +30,27 @@ namespace SushiPanic.Game.Dining
         public Vector3 AreaCenter(FloorRect area) =>
             transform.position + new Vector3((area.X + area.Width * 0.5f) * _cellSize, 0f, (area.Y + area.Height * 0.5f) * _cellSize);
 
+        /// <summary>The cell under a point of the floor plane. It may lie off the floor.</summary>
+        public FloorCell CellAt(Vector3 point)
+        {
+            Vector3 local = point - transform.position;
+            return new FloorCell(Mathf.FloorToInt(local.x / _cellSize), Mathf.FloorToInt(local.z / _cellSize));
+        }
+
+        /// <summary>Where a camera ray meets the floor plane. False when it runs parallel to it or away from it.</summary>
+        public bool TryRaycast(Ray ray, out Vector3 point)
+        {
+            var plane = new Plane(Vector3.up, transform.position);
+            if (plane.Raycast(ray, out float distance))
+            {
+                point = ray.GetPoint(distance);
+                return true;
+            }
+
+            point = default;
+            return false;
+        }
+
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = new Color(0.4f, 0.8f, 1f, 0.5f);

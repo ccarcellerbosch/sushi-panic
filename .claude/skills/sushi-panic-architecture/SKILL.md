@@ -11,9 +11,9 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 
 | Layer | Assembly | Folder (`Assets/_Project/`) |
 |---|---|---|
-| Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`: `Core/` (`IRandom`, `IClock`, `Pcg32Random`), `Services/` (registry), `Catalogue/`, `Economy/`, `Board/`, `Gates/`, `Stations/`, `Floor/` (grid and A*), `Orders/`, `Save/` (save data and its checks) |
+| Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`: `Core/` (`IRandom`, `IClock`, `Pcg32Random`), `Services/` (registry), `Catalogue/`, `Economy/`, `Board/`, `Gates/`, `Stations/`, `Floor/` (furniture, placement rules, shop, grid and A*), `Orders/`, `Save/` (save data and its checks) |
 | Feel | `SushiPanic.Feel` | `Scripts/Feel/`: `Spring`, `Tween` and `Ease`, `Shake`, `Arc`, `Damp`, `SquashStretch`, `Pool<T>`, and the `*Tuning` structs that config assets use |
-| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Stations/`, `Dining/`, `Dishes/`, `Feedback/`, `UI/`, `Save/` (file and autosave), `Platform/`, `Debugging/` |
+| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Stations/`, `Dining/`, `Furniture/`, `Dishes/`, `Feedback/`, `UI/`, `Save/` (file and autosave), `Platform/`, `Debugging/` |
 | Tools | `SushiPanic.Editor` | `Scripts/Editor/` |
 | Tests | `SushiPanic.Tests.EditMode` | `Tests/EditMode/` |
 
@@ -48,8 +48,8 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 ## From a customer to coins
 
 1. **`RulesTicker` calls `IOrderService.Tick()`.** An empty table gets customers once its arrival time has passed, and a VIP whose time ran out leaves (`OnCustomerLeft`). The first order is scripted, and the rest roll around the best dish discovered (spec §7).
-2. **`DiningView` seats one pooled `CustomerView` per dish.** Dish `n` takes seat `n` of the table. It asks `IFloorService` for an A* path from the entrance to the seat, on the floor grid of the rules (spec §9). `CatMotion` walks it with hops, the second cat a moment after the first.
-3. **The table's `OrderBubble` shows the order** once the whole group sits (`CustomerView` reports `onSeated`). The order belongs to the table; the cats only eat.
+2. **`DiningView` seats one pooled `CustomerView` per dish.** Dish `n` takes seat `n` of the table, read from `IFloorService.TryGetTable`: tables are furniture, so their seats move with them. It asks `IFloorService` for an A* path from the entrance to the seat (spec §9). `CatMotion` walks it with hops, the second cat a moment after the first. Each cat keeps its seat cell, so its way out starts there.
+3. **The table's `OrderBubble` shows the order** once the whole group sits. There is one bubble per table slot, and `DiningView` moves it above its table when customers come (`CustomerView` reports `onSeated`). The order belongs to the table; the cats only eat.
    - On every board or order change, `DiningView` asks `IOrderService.IsDishReady` (a tick per dish) and `CanServe` (the bubble's ready colour).
    - `BoardView` badges the wanted items.
 4. **Tapping the bubble calls `IOrderService.Serve`.** It takes the dishes off the board (`IBoardService.TakeForOrder`, lowest cells first) and pays.
@@ -57,6 +57,18 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
    - Each dish carries a `ServeDestination` (table and dish), so `BoardView` flies it to the right cat through `DiningView.ServeTarget`.
    - The cats eat and cheer, then walk out. `CoinCounterView` rolls the balance up.
 5. **Tapping a cat does nothing.** Only VIPs ever leave unserved, when the bar in their table's bubble runs out.
+
+## From the shop to the floor
+
+1. **Tables are order slots.** `IOrderService.TableCount` is `IFloorService.TableSlotCount`: the starting tables plus every table the shop sells. A slot gets customers only while a table stands in it; a placed table gets its first ones after the usual wait.
+2. **`ShopPanelView` buys through `IFloorService.Buy`** (refusals shake the button). A bought piece goes to storage, then `EditModeView.TryPlaceFromInventory` puts it on the free spot nearest the middle of the dining area on screen (`TryFindSpot`) and selects it. When the floor is full it stays in storage, and its shop row offers to place it later.
+3. **`FurnitureLayoutView` mirrors `OnFurniturePlaced`, `OnFurnitureMoved` and `OnFurnitureStored`** with one pooled `FurnitureView` per piece. The root snaps to its cells; the model glides after it and drops in with a squash.
+4. **In edit mode, a `FurnitureView` reports taps and drags to `EditModeView`.** Its collider is on only in edit mode, so furniture never gets in the way of play.
+   - While dragging, `CheckMove` runs once per new cell (it allocates nothing) and the footprint turns green or red.
+   - On release it calls `Move`. A refusal sends the piece back and shows the reason from `PlacementMessages`.
+   - Rotate turns a piece about its middle; Store puts it back in storage.
+5. **`FloorLayout` holds the placement rules,** checked in this order: inside the floor, no overlap, no reserved cell and no other table's seat, the piece's own seats free, then a BFS flood from the entrance that must reach every seat. The floor service writes the same layout into the A* grid after each change.
+6. **A table with customers stays put.** `OrderService` implements `ITableOccupancy`, so the floor refuses a table with an order. `DiningView.HasCustomersAt` also covers cats still eating or walking out. The last table can't be stored.
 
 ## Bootstrap and services
 
@@ -77,15 +89,16 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 - **Time-based rules** (station recharge, customer arrivals) move on through `RulesTicker`, which ticks them every frame.
   - The bootstrap runs first (`DefaultExecutionOrder(-1000)`), so views can resolve services in `Awake`.
   - Views that sleep by disabling themselves subscribe in `Awake` and unsubscribe in `OnDestroy`: `OnDisable` would drop their subscriptions every time they go to sleep.
-- **Checks at start-up:** the rules (every seat must be reachable from the entrance), the dish catalogue against the rules, and the scene's board and floor sizes against the rules. Any mismatch throws with the list of problems.
+- **Checks at start-up:** the rules (the starting furniture goes through the same placement rules as the player's), the dish and furniture catalogues against the rules, and the scene's board, floor and order bubbles against the rules. Any mismatch throws with the list of problems.
 
 `MainSceneBuilder` generates `Scenes/Main.unity`: change the builder and rebuild, and never edit the scene by hand.
-- `GameplayBuilder` builds the board, stations and sell bin from the rules, and wires the views. `DiningBuilder` builds the floor grid, tables and stools from the floor plan.
+- `GameplayBuilder` builds the board, stations and sell bin from the rules, and wires the views. `DiningBuilder` builds the floor grid and one order bubble per table slot.
+- `FurnitureBuilder` builds a greybox prefab per piece (a table's stools stand on its seats), the `FurnitureCatalogue` and the layout view; `FurnitureUiBuilder` builds the Shop and Edit buttons, the edit bar and the shop panel.
 - `UiBuilder` builds the canvas, the undo and message toasts and the gate prompt; `HudBuilder` the coin counter.
-- `ItemPrefabBuilder` and `CatPrefabBuilder` build the pooled prefabs; `OrderBubbleBuilder` builds the bubble on each table.
+- `ItemPrefabBuilder` and `CatPrefabBuilder` build the pooled prefabs; `OrderBubbleBuilder` builds the order bubble.
 - Greybox colours, meshes and primitives live in `GreyboxPalette`, `GreyboxMeshes` and `GreyboxPrimitives`.
 - `SerializedFields` sets private serialized fields the way the inspector would, so runtime classes need no editor-only setters.
-- `SceneWiringTests` fails if any project component in the scene or the item prefab has an unassigned reference.
+- `SceneWiringTests` fails if any project component in the scene, the item prefab or a furniture prefab has an unassigned reference.
 
 ## Recipes for this repo
 
@@ -106,7 +119,8 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 - **New state that must survive a restart.**
   - Add its fields to `SaveData` (or one of its parts), with plain types: UTC ticks for times, flat arrays.
   - The service that owns the state writes it in `WriteTo` and checks and reads it in `ReadFrom`, with a readable `SaveDataException` for anything off.
-  - If an old save can't be read as it is, bump `SaveData.CurrentVersion` and convert in `SaveService.Restore`.
+  - If an old save can't be read as it is, bump `SaveData.CurrentVersion` and convert in `SaveService.Restore` or in the owner's `ReadFrom`. Decide by the version (`SaveData.FirstVersionWithFurniture`), never by a null: `JsonUtility` fills in missing objects.
+  - `SaveStoreTests` loads a real old JSON file through `SaveStore`, where a null check would have been fooled.
   - Cover it in `SaveServiceTests`: a round trip, and a damaged value.
 - **New tunable.**
   - Gameplay numbers go in `RulesSettings`, with the spec value as the default.
@@ -114,10 +128,11 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
   - `RulesSettingsDataTests` checks the shipped asset against the spec.
 - **Juice.**
   - Look up the action's row in spec §12 first.
-  - Use the `Feel` primitives. Every number goes in `FeelConfig`, grouped by actor (`ItemFeel`, `StationFeel`, `SellBinFeel`, `UiFeel`).
+  - Use the `Feel` primitives. Every number goes in `FeelConfig`, grouped by actor (`ItemFeel`, `StationFeel`, `SellBinFeel`, `UiFeel`, `CatFeel`, `FurnitureFeel`).
   - Wake the component when the effect starts and let it disable itself once settled, like `StationView` does.
 - **New dish or ingredient name.** Edit `DishCatalogue` (presentation only). Its `Validate` runs at start-up and in `DishCatalogueDataTests`, against the rules.
-- **Moving a table, the entrance or an obstacle.** Edit the floor plan in `RulesSettings` (cells of 0.5 m) and rebuild the scene. Validation rejects a seat that can't be reached.
+- **New piece of furniture.** Add it to `RulesSettings` (size, price, shop limit, and seats for a table), its name to `FurnitureCatalogue` in the same order, and its look to `FurnitureBuilder` by id. A table needs a seat per dish an order can hold and a shop limit, since each one opens an order slot.
+- **Changing the starting furniture, the entrance, a reserved area or an obstacle.** Edit the floor in `RulesSettings` (cells of 0.5 m) and rebuild the scene. Validation runs the starting furniture through the player's placement rules.
   - Obstacles are authored to cover the board, stations and sell bin. If those move in the scene, update the obstacles too.
   - At the default zoom, the 25° yaw pushes the back-left of the room off screen, so the dining area stays to the right.
 - **Code that runs every frame or on every finger move.** Add a case with `NoAllocation.Assert`, which warms the code up once and then fails on any GC allocation.
@@ -143,7 +158,7 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 ## Verifying and shipping a milestone
 
 - **The commands are in `CLAUDE.md`:** tests, scene rebuild, framing capture, development APK.
-  - The framing capture also renders a board full of sample dishes and a seated customer at every table (`full_board.png`), to check that levels and orders stay readable.
+  - The framing capture also renders a board full of sample dishes and a seated customer at every table (`full_board.png`), to check that levels and orders stay readable. Every capture shows the starting furniture and one of each decoration.
   - On the device, the debug HUD shows the worst GC bytes per frame: it must stay at 0 while dragging and merging.
   - They run in the Unity Editor the user keeps open, through the Unity CLI. Never ask the user to close it; the batch versions are only for when no Editor has the project open.
   - Logs go to `Logs/`, the APK to `Builds/Android/`.

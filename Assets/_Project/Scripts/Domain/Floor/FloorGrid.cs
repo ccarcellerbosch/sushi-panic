@@ -1,11 +1,10 @@
 using System;
-using System.Globalization;
 
 namespace SushiPanic.Domain.Floor
 {
     /// <summary>
-    /// Which floor cells can be walked on. The one source of truth for cat pathfinding and, later, for furniture
-    /// placement (spec §9). Cells are numbered row by row: <c>index = y * Columns + x</c>.
+    /// Which floor cells can be walked on, for cat pathfinding (spec §9). The floor service writes it from the same
+    /// layout that checks furniture placement. Cells are numbered row by row: <c>index = y * Columns + x</c>.
     /// </summary>
     public sealed class FloorGrid
     {
@@ -31,27 +30,19 @@ namespace SushiPanic.Domain.Floor
 
         public bool IsWalkable(FloorCell cell) => Contains(cell) && !_blocked[IndexOf(cell)];
 
-        public void Block(FloorRect area)
+        /// <summary>Replaces every cell at once, one entry per cell index: true is blocked.</summary>
+        public void Load(bool[] blocked)
         {
-            if (!area.IsInside(Columns, Rows))
+            if (blocked == null || blocked.Length != _blocked.Length)
             {
-                throw new ArgumentOutOfRangeException(nameof(area), "The area " + Describe(area) + " is off the floor.");
+                throw new ArgumentException("One entry per cell is needed.", nameof(blocked));
             }
 
-            for (int y = area.Y; y < area.Y + area.Height; y++)
-            {
-                for (int x = area.X; x < area.X + area.Width; x++)
-                {
-                    _blocked[y * Columns + x] = true;
-                }
-            }
+            Array.Copy(blocked, _blocked, _blocked.Length);
         }
 
         public int IndexOf(FloorCell cell) => cell.Y * Columns + cell.X;
 
         public FloorCell CellAt(int index) => new FloorCell(index % Columns, index / Columns);
-
-        private static string Describe(FloorRect area) => string.Format(CultureInfo.InvariantCulture,
-            "({0}, {1}) {2}x{3}", area.X, area.Y, area.Width, area.Height);
     }
 }

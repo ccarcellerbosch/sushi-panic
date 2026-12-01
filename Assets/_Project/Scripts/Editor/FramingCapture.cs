@@ -10,6 +10,7 @@ using SushiPanic.Game.CameraControl;
 using SushiPanic.Game.Dining;
 using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
+using SushiPanic.Game.Furniture;
 using SushiPanic.Game.Platform;
 using SushiPanic.Game.Rules;
 using UnityEditor;
@@ -22,12 +23,22 @@ namespace SushiPanic.Editor
 {
     /// <summary>
     /// Renders the camera at the Xiaomi 13T Pro's portrait resolution (default zoom, fully zoomed out, and a full
-    /// board of sample dishes with a customer at every table) and logs the board cell size in millimetres on that
-    /// screen, so visual changes can be checked without a device.
+    /// board of sample dishes with a customer at every table), with the starting furniture and one of every
+    /// decoration, and logs the board cell size in millimetres on that screen, so visual changes can be checked
+    /// without a device.
     /// Menu: Sushi Panic/Debug/Capture Framing. Batchmode: -executeMethod SushiPanic.Editor.FramingCapture.CaptureBatch
     /// </summary>
     public static class FramingCapture
     {
+        // One of every decoration along the back wall: furniture id and corner cell.
+        private static readonly (string Id, int X, int Y)[] SampleDecorations =
+        {
+            ("potted_bamboo", 5, 18),
+            ("bench", 8, 18),
+            ("maneki_neko", 12, 18),
+            ("paper_lantern", 13, 18),
+        };
+
         private const int DeviceWidth = 1220;
         private const int DeviceHeight = 2712;
         private const float DeviceDpi = 446f;
@@ -47,6 +58,7 @@ namespace SushiPanic.Editor
             }
 
             Directory.CreateDirectory(OutputFolder);
+            FloorService furniture = PlaceSampleFurniture();
             var target = new RenderTexture(DeviceWidth / CaptureDownscale, DeviceHeight / CaptureDownscale, 24);
 
             try
@@ -62,7 +74,7 @@ namespace SushiPanic.Editor
 
                 rig.Initialize(camera, board.Center);
                 PlaceSampleDishes(board, camera);
-                PlaceSampleCustomers(camera);
+                PlaceSampleCustomers(camera, furniture);
                 CaptureView(camera, board, target, "full_board");
             }
             finally
@@ -110,26 +122,72 @@ namespace SushiPanic.Editor
             }
         }
 
+        // The furniture a new game starts with, posed as the game would, and the sample decorations.
+        private static FloorService PlaceSampleFurniture()
+        {
+            var floor = Object.FindFirstObjectByType<DiningFloor>();
+            var catalogue = AssetDatabase.LoadAssetAtPath<FurnitureCatalogue>(FurnitureBuilder.CataloguePath);
+            GameCatalogue rules = AssetDatabase.LoadAssetAtPath<RulesSettings>(MainSceneBuilder.RulesSettingsPath).ToCatalogue();
+            var service = new FloorService(rules.Floor, rules.Furniture);
+            foreach (PlacedFurniture placed in service.Placed)
+            {
+                Pose(placed.Placement);
+            }
+
+            foreach ((string id, int x, int y) in SampleDecorations)
+            {
+                int furniture = IndexOf(rules, id);
+                Pose(new FurniturePlacement(furniture, new FloorCell(x, y), quarterTurns: 0));
+            }
+
+            return service;
+
+            void Pose(FurniturePlacement placement)
+            {
+                FurnitureView view = Object.Instantiate(catalogue.Prefab(placement.Furniture));
+                FloorRect footprint = placement.Footprint(rules.Furniture[placement.Furniture]);
+                view.transform.SetPositionAndRotation(floor.AreaCenter(footprint), FurnitureLayoutView.RotationOf(placement));
+                view.HideFootprint();
+            }
+        }
+
+        private static int IndexOf(GameCatalogue rules, string furnitureId)
+        {
+            for (int furniture = 0; furniture < rules.Furniture.Count; furniture++)
+            {
+                if (rules.Furniture[furniture].Id == furnitureId)
+                {
+                    return furniture;
+                }
+            }
+
+            throw new InvalidOperationException($"The rules have no furniture '{furnitureId}' to show in the capture.");
+        }
+
         // Seated customers at every table and their order: a VIP at the first, a pair at the next with one dish ready.
-        private static void PlaceSampleCustomers(Camera camera)
+        private static void PlaceSampleCustomers(Camera camera, IFloorService furniture)
         {
             var floor = Object.FindFirstObjectByType<DiningFloor>();
             var prefab = AssetDatabase.LoadAssetAtPath<CustomerView>(CatPrefabBuilder.PrefabPath);
             var dishes = AssetDatabase.LoadAssetAtPath<DishCatalogue>(GameplayBuilder.DishCataloguePath);
-            GameCatalogue rules = AssetDatabase.LoadAssetAtPath<RulesSettings>(MainSceneBuilder.RulesSettingsPath).ToCatalogue();
             var palette = new GreyboxPalette();
             var seat = new List<Vector3>(1);
 
-            for (int table = 0; table < rules.Floor.Tables.Count; table++)
+            for (int table = 0; table < furniture.TableSlotCount; table++)
             {
-                TableDefinition definition = rules.Floor.Tables[table];
+                if (!furniture.TryGetTable(table, out TableLayout layout))
+                {
+                    continue;
+                }
 
                 // A VIP at the first table; a pair at the next, with the first dish ready on the board.
                 Order order = table % 2 == 0
                     ? Order.Vip(new Item(0, 2), 51, TimeSpan.FromSeconds(45))
                     : Order.Pair(new Item(1, 3), new Item(0, 4), 131);
 
-                OrderBubble bubble = GameObject.Find($"Dining Area/Table {table}").GetComponentInChildren<OrderBubble>(includeInactive: true);
+                // Bubbles start hidden, which GameObject.Find can't see.
+                OrderBubble bubble = GameObject.Find("Order Bubbles").transform.GetChild(table).GetComponent<OrderBubble>();
+                bubble.transform.position = floor.AreaCenter(layout.Footprint) + Vector3.up * DiningBuilder.BubbleHeight;
                 bubble.Setup(table, onTapped: null, camera.transform.rotation);
                 bubble.Show(order, dishes);
                 bubble.SetDishReady(0, isReady: true);
@@ -138,16 +196,16 @@ namespace SushiPanic.Editor
                 for (int dish = 0; dish < order.Count; dish++)
                 {
                     // Like the game: a VIP takes the last seat, facing the player.
-                    int seatIndex = order.IsVip ? definition.Seats.Count - 1 : dish;
-                    Vector3 seatCenter = floor.CellCenter(definition.Seats[seatIndex]);
-                    Vector3 toTable = floor.AreaCenter(definition.Footprint) - seatCenter;
+                    FloorCell seatCell = layout.Seats[order.IsVip ? layout.Seats.Count - 1 : dish];
+                    Vector3 seatCenter = floor.CellCenter(seatCell);
+                    Vector3 toTable = floor.AreaCenter(layout.Footprint) - seatCenter;
                     seat.Clear();
                     seat.Add(seatCenter + Vector3.up * DiningBuilder.StoolHeight);
 
                     CustomerView customer = Object.Instantiate(prefab);
                     customer.Setup(new CatFeel(), maxWaypoints: 1, onSeated: null, onDoneEating: null, onGone: null);
                     Material fur = order.IsVip ? palette.FurWhite : palette.Furs[(table * 2 + dish) % palette.Furs.Length];
-                    customer.Arrive(table, seatIndex, order.IsVip, fur, seat, Mathf.Atan2(toTable.x, toTable.z) * Mathf.Rad2Deg,
+                    customer.Arrive(table, seatCell, order.IsVip, fur, seat, Mathf.Atan2(toTable.x, toTable.z) * Mathf.Rad2Deg,
                         startDelaySeconds: 0f);
                 }
             }

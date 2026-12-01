@@ -4,6 +4,7 @@ using System.Globalization;
 using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Core;
 using SushiPanic.Domain.Economy;
+using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Gates;
 using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Services;
@@ -15,7 +16,8 @@ namespace SushiPanic.Domain.Save
     {
         private static readonly Type[] DependsOn =
         {
-            typeof(IWalletService), typeof(IGateService), typeof(IBoardService), typeof(IStationService), typeof(IOrderService),
+            typeof(IWalletService), typeof(IGateService), typeof(IBoardService), typeof(IStationService), typeof(IFloorService),
+            typeof(IOrderService),
         };
 
         private readonly IClock _clock;
@@ -34,6 +36,9 @@ namespace SushiPanic.Domain.Save
             ServiceLocator.GetService<IGateService>(),
             ServiceLocator.GetService<IBoardService>(),
             ServiceLocator.GetService<IStationService>(),
+
+            // The floor before the orders: customers sit at tables that must already stand.
+            ServiceLocator.GetService<IFloorService>(),
             ServiceLocator.GetService<IOrderService>(),
         };
 
