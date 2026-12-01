@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using SushiPanic.Domain.Board;
+using SushiPanic.Domain.Catalogue;
+using UnityEngine;
+
+namespace SushiPanic.Game.Dishes
+{
+    /// <summary>
+    /// How dishes and ingredients look and what they are called (spec §6). Presentation only: the rules live in
+    /// <see cref="Rules.RulesSettings"/>, and <see cref="Validate"/> checks that both describe the same chains.
+    /// </summary>
+    [CreateAssetMenu(menuName = "Sushi Panic/Dish Catalogue", fileName = "DishCatalogue")]
+    public sealed class DishCatalogue : ScriptableObject
+    {
+        [SerializeField] private DishChain[] _chains =
+        {
+            new DishChain("sushi",
+                "Salmon Sashimi", "Sashimi Trio", "Salmon Maki", "Maki Set", "Futomaki",
+                "Tuna Nigiri", "Nigiri Pair", "Uramaki", "Dragon Roll", "Rainbow Roll",
+                "Temaki Trio", "Chirashi Bowl", "Sushi Bento", "Sushi Boat", "Grand Omakase Platter"),
+            new DishChain("noodle",
+                "Fresh Noodles", "Zaru Soba", "Kake Udon", "Kitsune Udon", "Yakisoba",
+                "Shoyu Ramen", "Miso Ramen", "Tonkotsu Ramen", "Chashu Ramen", "Tantanmen",
+                "Tsukemen", "Seafood Ramen", "Ramen Set", "Noodle Feast", "Golden Ramen Pot"),
+        };
+
+        [SerializeField] private Ingredient[] _ingredients =
+        {
+            new Ingredient("nori", "Nori"),
+            new Ingredient("tuna", "Tuna"),
+            new Ingredient("unagi", "Unagi"),
+            new Ingredient("ikura", "Ikura"),
+            new Ingredient("dashi", "Dashi"),
+            new Ingredient("ramen_egg", "Ramen Egg"),
+            new Ingredient("chashu", "Chashu"),
+            new Ingredient("shrimp", "Shrimp"),
+        };
+
+        [Header("Greybox looks, set by the scene builder")]
+        [Tooltip("One colour per level, shared by every chain.")]
+        [SerializeField] private Material[] _levelMaterials = Array.Empty<Material>();
+
+        public string DishName(Item item) => _chains[item.Chain].DishName(item.Level);
+
+        public Mesh Mesh(int chain) => _chains[chain].Mesh;
+
+        public Material Material(Item item) => _levelMaterials[item.Level - 1];
+
+        public string IngredientName(string ingredientId)
+        {
+            foreach (Ingredient ingredient in _ingredients)
+            {
+                if (string.Equals(ingredient.Id, ingredientId, StringComparison.Ordinal))
+                {
+                    return ingredient.DisplayName;
+                }
+            }
+
+            throw new KeyNotFoundException($"{name} has no name for the ingredient '{ingredientId}'.");
+        }
+
+        /// <summary>Lists every mismatch with the rules. An empty list means the catalogue covers every dish.</summary>
+        public IReadOnlyList<string> Validate(GameCatalogue rules)
+        {
+            var problems = new List<string>();
+            if (_chains.Length != rules.Chains.Count)
+            {
+                problems.Add($"{_chains.Length} chains here, {rules.Chains.Count} in the rules.");
+                return problems;
+            }
+
+            int longestChain = 0;
+            for (int chain = 0; chain < _chains.Length; chain++)
+            {
+                ChainDefinition definition = rules.Chains[chain];
+                longestChain = Math.Max(longestChain, definition.LevelCount);
+                _chains[chain].Validate(definition, problems);
+
+                foreach (GateDefinition gate in definition.Gates)
+                {
+                    if (Array.FindIndex(_ingredients, entry => string.Equals(entry.Id, gate.IngredientId, StringComparison.Ordinal)) < 0)
+                    {
+                        problems.Add($"No name for the ingredient '{gate.IngredientId}'.");
+                    }
+                }
+            }
+
+            if (_levelMaterials.Length < longestChain || Array.IndexOf(_levelMaterials, null) >= 0)
+            {
+                problems.Add($"Needs a material for each of the {longestChain} levels. Rebuild the scene.");
+            }
+
+            return problems;
+        }
+
+        [Serializable]
+        private sealed class DishChain
+        {
+            [SerializeField] private string _id;
+            [SerializeField] private string[] _dishNames;
+            [SerializeField] private Mesh _mesh;
+
+            public DishChain(string id, params string[] dishNames)
+            {
+                _id = id;
+                _dishNames = dishNames;
+            }
+
+            public Mesh Mesh => _mesh;
+
+            public string DishName(int level) => _dishNames[level - 1];
+
+            public void Validate(ChainDefinition rules, ICollection<string> problems)
+            {
+                if (!string.Equals(_id, rules.Id, StringComparison.Ordinal))
+                {
+                    problems.Add($"Chain '{_id}' is '{rules.Id}' in the rules: same order expected.");
+                }
+
+                if (_dishNames.Length != rules.LevelCount || Array.Exists(_dishNames, string.IsNullOrWhiteSpace))
+                {
+                    problems.Add($"Chain '{_id}' needs a name for each of its {rules.LevelCount} levels.");
+                }
+
+                if (_mesh == null)
+                {
+                    problems.Add($"Chain '{_id}' has no mesh. Rebuild the scene.");
+                }
+            }
+        }
+
+        [Serializable]
+        private sealed class Ingredient
+        {
+            [SerializeField] private string _id;
+            [SerializeField] private string _displayName;
+
+            public Ingredient(string id, string displayName)
+            {
+                _id = id;
+                _displayName = displayName;
+            }
+
+            public string Id => _id;
+            public string DisplayName => _displayName;
+        }
+    }
+}

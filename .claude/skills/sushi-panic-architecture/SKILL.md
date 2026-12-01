@@ -12,12 +12,13 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 | Layer | Assembly | Folder (`Assets/_Project/`) |
 |---|---|---|
 | Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`: `Core/` (`IRandom`, `IClock`, `Pcg32Random`), `Services/` (registry), `Catalogue/`, `Economy/`, `Board/`, `Gates/`, `Stations/` |
-| Feel | `SushiPanic.Feel` | `Scripts/Feel/`. `Spring` today; tweens, shake and pools in M4 |
-| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Feedback/`, `UI/`, `Platform/`, `Debugging/`, `Greybox/` |
+| Feel | `SushiPanic.Feel` | `Scripts/Feel/`: `Spring`, `Tween` and `Ease`, `Shake`, `Arc`, `Damp`, `SquashStretch`, `Pool<T>`, and the `*Tuning` structs that config assets use |
+| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Stations/`, `Dishes/`, `Feedback/`, `UI/`, `Platform/`, `Debugging/` |
 | Tools | `SushiPanic.Editor` | `Scripts/Editor/` |
 | Tests | `SushiPanic.Tests.EditMode` | `Tests/EditMode/` |
 
-- The project is small, so it has one assembly per layer, and features are folders inside them. A feature gets its own assembly only if it grows big enough, as the general skill describes.
+- The project is small, so it has one assembly per layer, and features are folders inside them.
+- Namespaces follow the folders. Keep the dependencies between feature folders one way: `Board` uses `UI` (the gate prompt), and both use `Dishes`. A feature gets its own assembly only if it grows big enough, as the general skill describes.
 - `ArchitectureTests` enforces the direction of references:
   - Domain references no Unity and no other `SushiPanic.*` assembly;
   - Feel references no `SushiPanic.*` assembly;
@@ -26,8 +27,6 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 - The `Interactable` physics layer is layer 6, exposed in code as `GameLayers`. `ProjectSetup.EnsureInteractableLayer()` creates it.
 
 ## From a finger to a merge
-
-Step 6 has its rules since M3 and gets its view in M4; step 7 arrives with M4 and later.
 
 1. **`PointerInput`** polls EnhancedTouch, or the mouse in the editor. It drops pointers that start over UI, using the `EventSystem` it was given.
 2. **`GestureDispatcher`** asks `PhysicsWorldPicker` what is under a new pointer, then drives `GestureRecognizer`.
@@ -38,8 +37,13 @@ Step 6 has its rules since M3 and gets its view in M4; step 7 arrives with M4 an
 5. **`BoardDragConfinement` keeps a dragged item on the board (spec §4).**
    - While the finger is outside the board, the item waits at the point where the finger crossed the edge.
    - It follows again when the finger comes back.
-6. **On release, the view calls `IBoardService.Drop`.** The domain decides the result: move, merge, swap, gate prompt, sale or return. `MergeRules` holds the decision as a pure function.
-7. *(M3+)* **Views and feedback react to the domain event,** following the feedback matrix in spec §12.
+6. **Each `ItemView` forwards its drag to `ItemDragHandler`.**
+   - While the finger moves, it asks `IBoardService.PreviewDrop` what a drop would do. Items that would merge pulse when one is picked, and the item under the dragged one wobbles.
+   - On release it calls `IBoardService.Drop`. The finger decides a sale (it's over the `SellBinView`); otherwise the item decides the cell. `MergeRules` holds the decision as a pure function.
+   - It animates only the refusals itself: the elastic return, and the "no" shake plus the `GatePromptView` for a locked gate.
+7. **`BoardView` mirrors the domain events.** It keeps one pooled `ItemView` per occupied cell and animates moves, merges, swaps, sales, undone sales and spawns.
+   - Motion lives in `ItemMotion`, a plain class the view applies to its transform.
+   - The rest of the feedback matrix (spec §12: particles, audio, haptics) arrives in M9, listening to the same events.
 
 ## Bootstrap and services
 
@@ -51,9 +55,17 @@ Step 6 has its rules since M3 and gets its view in M4; step 7 arrives with M4 an
 - **Services (since M3).** `GameBootstrap` turns `RulesSettings` into a `GameCatalogue`, validates it, then registers `IWalletService`, `IGateService`, `IBoardService` and `IStationService` and calls `ServiceLocator.InitializeAll()`.
   - `ServiceLocator` lives in `Domain/Services/`. While a service initialises, it refuses lookups the service didn't declare in `Dependencies`.
   - The bootstrap clears the registry in `OnDestroy` and in a `SubsystemRegistration` load hook.
-- **Still wired by hand:** the camera rig, picker, dispatcher and input. In M4, input routing becomes a service, and the first views arrive together with `LazyService<T>`.
+- **Still wired by hand:** the camera rig, picker, dispatcher and input. Nothing else needs them, so they don't need to be services.
+- **Views** (`BoardView`, `StationView`, `SellBinView`, the UI views) get their scene references from `MainSceneBuilder` and their services through `LazyService<T>`.
+  - The bootstrap runs first (`DefaultExecutionOrder(-1000)`), so views can resolve services in `Awake`.
+  - Views that sleep by disabling themselves subscribe in `Awake` and unsubscribe in `OnDestroy`: `OnDisable` would drop their subscriptions every time they go to sleep.
+- **Checks at start-up:** the rules, the dish catalogue against the rules, and the scene's board size against the rules. Any mismatch throws with the list of problems.
 
-`MainSceneBuilder` generates `Scenes/Main.unity`: change the builder and rebuild, and never edit the scene by hand. Greybox colours and primitives live in `GreyboxPalette` and `GreyboxPrimitives`.
+`MainSceneBuilder` generates `Scenes/Main.unity`: change the builder and rebuild, and never edit the scene by hand.
+- `GameplayBuilder` builds the board, stations and sell bin from the rules, and wires the views. `UiBuilder` builds the canvas, and `ItemPrefabBuilder` the pooled item prefab.
+- Greybox colours, meshes and primitives live in `GreyboxPalette`, `GreyboxMeshes` and `GreyboxPrimitives`.
+- `SerializedFields` sets private serialized fields the way the inspector would, so runtime classes need no editor-only setters.
+- `SceneWiringTests` fails if any project component in the scene or the item prefab has an unassigned reference.
 
 ## Recipes for this repo
 
@@ -65,7 +77,7 @@ Step 6 has its rules since M3 and gets its view in M4; step 7 arrives with M4 an
 - **Something the player can touch.**
   - A MonoBehaviour in `Game/<Feature>/` implementing `ITappable` or `IDraggable`.
   - Its collider goes on `GameLayers.Interactable`.
-  - `MainSceneBuilder` creates it, and `GameBootstrap` calls its `Initialize`.
+  - A builder creates it and sets its references with `SerializedFields`; it reaches services through `LazyService<T>`.
   - Routing changes get a case in `GestureDispatcherTests`, using its fakes.
 - **New service.**
   - Add an interface `I<Name>Service : IService` and a sealed implementation in `Domain/<Feature>/`, or in `Game/` if it needs Unity.
@@ -73,11 +85,14 @@ Step 6 has its rules since M3 and gets its view in M4; step 7 arrives with M4 an
   - Add it to `DomainHarness` too, so its declared dependencies are checked by every test that uses the harness.
 - **New tunable.**
   - Gameplay numbers go in `RulesSettings`, with the spec value as the default.
-  - Feel and input numbers go in their own asset (`GestureSettings`), or in a new asset that `MainSceneBuilder` writes to `Settings/`.
+  - Feel numbers go in `FeelConfig` and input numbers in `GestureSettings`. Anything else gets a new asset that `MainSceneBuilder` writes to `Settings/`.
   - `RulesSettingsDataTests` checks the shipped asset against the spec.
 - **Juice.**
-  - Use `Feel.Spring`, and wake and sleep the component like `SquashOnTap` does.
   - Look up the action's row in spec §12 first.
+  - Use the `Feel` primitives. Every number goes in `FeelConfig`, grouped by actor (`ItemFeel`, `StationFeel`, `SellBinFeel`, `UiFeel`).
+  - Wake the component when the effect starts and let it disable itself once settled, like `StationView` does.
+- **New dish or ingredient name.** Edit `DishCatalogue` (presentation only). Its `Validate` runs at start-up and in `DishCatalogueDataTests`, against the rules.
+- **Code that runs every frame or on every finger move.** Add a case with `NoAllocation.Assert`, which warms the code up once and then fails on any GC allocation.
 - **Camera changes.**
   - The framing is fixed: 3/4 view, pitch 45°, yaw 25°, size 5.75 (spec §10).
   - `CameraRig` maps screen to ground analytically, and `CameraRigTests` checks that mapping against Unity's own projection.
@@ -100,6 +115,8 @@ Step 6 has its rules since M3 and gets its view in M4; step 7 arrives with M4 an
 ## Verifying and shipping a milestone
 
 - **The batch commands are in `CLAUDE.md`:** tests, scene rebuild, framing capture, development APK.
+  - The framing capture also renders a board full of sample dishes (`full_board.png`), to check that levels stay readable.
+  - On the device, the debug HUD shows the worst GC bytes per frame: it must stay at 0 while dragging and merging.
   - The Unity Editor must be closed for this project while they run.
   - Logs go to `Logs/`, the APK to `Builds/Android/`.
 - **Each milestone (spec §16) has its own branch,** `m<N>-<topic>`, and one PR to `main`.

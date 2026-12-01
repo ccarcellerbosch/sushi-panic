@@ -10,7 +10,7 @@ using SushiPanic.Domain.Stations;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
 using SushiPanic.Game.Debugging;
-using SushiPanic.Game.Greybox;
+using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Platform;
 using SushiPanic.Game.Rules;
@@ -21,12 +21,14 @@ using Object = UnityEngine.Object;
 namespace SushiPanic.Game
 {
     /// <summary>
-    /// Entry point of the Main scene and the only object that holds scene references.
-    /// It registers the game services, then hands the scene objects what they need.
+    /// Entry point of the Main scene. It checks the data, registers the game services, then wires camera and input.
+    /// It runs before every other script, so views find their services ready when they wake up.
     /// </summary>
     [DefaultExecutionOrder(-1000)]
     public sealed class GameBootstrap : MonoBehaviour
     {
+        private const string RebuildHint = "Rebuild the scene: Sushi Panic/Scene/Rebuild Main Scene.";
+
         [SerializeField, Min(30)] private int _targetFrameRate = 60;
 
         [Header("Scene")]
@@ -38,10 +40,8 @@ namespace SushiPanic.Game
 
         [Header("Config")]
         [SerializeField] private RulesSettings _rules;
+        [SerializeField] private DishCatalogue _dishes;
         [SerializeField] private GestureSettings _gestureSettings;
-
-        [Header("Greybox test harness (M2)")]
-        [SerializeField] private DragTestToken[] _testTokens = Array.Empty<DragTestToken>();
 
         [Header("Development")]
         [SerializeField] private DebugHud _debugHud;
@@ -62,11 +62,6 @@ namespace SushiPanic.Game
             float dragThresholdPixels = ScreenDensity.MillimetresToPixels(_gestureSettings.DragThresholdMillimetres, ScreenDensity.Dpi);
             var gestures = new GestureDispatcher(picker, _cameraRig, dragThresholdPixels, _gestureSettings.TapMaxDurationSeconds);
             _pointerInput.Initialize(gestures, _eventSystem, _gestureSettings.MouseWheelZoomStep);
-
-            foreach (DragTestToken token in _testTokens)
-            {
-                token.Initialize(_board);
-            }
 
             if (Debug.isDebugBuild)
             {
@@ -93,11 +88,12 @@ namespace SushiPanic.Game
         private void RegisterServices()
         {
             GameCatalogue catalogue = _rules.ToCatalogue();
-            IReadOnlyList<string> problems = catalogue.Validate();
-            if (problems.Count > 0)
+            ThrowIfInvalid(nameof(RulesSettings), catalogue.Validate());
+            ThrowIfInvalid(nameof(DishCatalogue), _dishes.Validate(catalogue));
+            if (_board.Columns != catalogue.BoardColumns || _board.Rows != catalogue.BoardRows)
             {
                 throw new InvalidOperationException(
-                    $"{nameof(RulesSettings)} is invalid:\n- " + string.Join("\n- ", problems));
+                    $"The scene's board is {_board.Columns}x{_board.Rows}, the rules want {catalogue.BoardColumns}x{catalogue.BoardRows}. {RebuildHint}");
             }
 
             var clock = new SystemClock();
@@ -114,6 +110,7 @@ namespace SushiPanic.Game
         private void RequireReferences()
         {
             Require(_rules, nameof(_rules));
+            Require(_dishes, nameof(_dishes));
             Require(_camera, nameof(_camera));
             Require(_cameraRig, nameof(_cameraRig));
             Require(_pointerInput, nameof(_pointerInput));
@@ -127,8 +124,15 @@ namespace SushiPanic.Game
         {
             if (reference == null)
             {
-                throw new InvalidOperationException(
-                    $"{nameof(GameBootstrap)}.{field} is not assigned. Rebuild the scene: Sushi Panic/Scene/Rebuild Main Scene.");
+                throw new InvalidOperationException($"{nameof(GameBootstrap)}.{field} is not assigned. {RebuildHint}");
+            }
+        }
+
+        private static void ThrowIfInvalid(string asset, IReadOnlyList<string> problems)
+        {
+            if (problems.Count > 0)
+            {
+                throw new InvalidOperationException($"{asset} is invalid:\n- " + string.Join("\n- ", problems));
             }
         }
     }

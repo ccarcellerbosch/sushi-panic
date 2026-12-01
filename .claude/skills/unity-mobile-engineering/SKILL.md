@@ -335,6 +335,7 @@ Each project writes its budgets down for its reference device: frame rate, main-
 - **Statics hold constants and immutable tables.** The service registry is the one mutable static, and a load hook clears it. With "Enter Play Mode" options (no domain reload), any other static state would survive between play sessions.
 - **Subscriptions.**
   - Unsubscribe in the callback that mirrors the one that subscribed: `OnEnable`/`OnDisable`, `Initialize`/`Dispose`.
+  - A component that sleeps by disabling itself uses `Awake`/`OnDestroy` instead: with `OnDisable`, going to sleep would also stop it listening.
   - Never subscribe with a lambda you can't remove.
   - Never subscribe inside a teardown method.
 - **Teardown is `Dispose`.** Plain C# objects that own resources, subscriptions or async work implement `IDisposable`, not a method of their own called `Shutdown` or `Cleanup`.
@@ -373,6 +374,9 @@ Each project writes its budgets down for its reference device: frame rate, main-
   - Use a seeded RNG with a known algorithm (PCG, xorshift), checked against its reference output.
   - Use a fake clock.
   - No sleeps and no wall-clock time.
+- **Allocations are testable.** Unity Test Framework's `Is.Not.AllocatingGCMemory()` measures a delegate.
+  - Run the code once before measuring, so JIT compilation and static initialisation don't count.
+  - Keep one test that feeds the check code that allocates, to prove it can fail.
 - **Fakes** are small hand-written classes in the test assembly that stand in for a dependency and record what was called. A test that needs a big mocking setup is pointing at a design problem.
 - **Names state behaviour:** `DraggingAnItem_DoesNotPanTheCamera`.
 - **Design for tests.** Keep the interesting part of a feature in plain C#, so a tricky behaviour becomes a short EditMode file rather than a play-mode scene.

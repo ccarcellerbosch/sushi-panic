@@ -13,6 +13,11 @@ namespace SushiPanic.Editor
         private const string Folder = "Assets/_Project/Materials/Greybox";
         private const float Smoothness = 0.12f;
 
+        // The golden ratio spreads any number of hues evenly without a fixed palette size.
+        private const float LevelHueStep = 0.618034f;
+        private const float LevelSaturation = 0.55f;
+        private const float LevelValue = 0.95f;
+
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
 
@@ -26,9 +31,24 @@ namespace SushiPanic.Editor
         public readonly Material NoodleStation = Get("NoodleStation", new Color32(47, 93, 140, 255));
         public readonly Material TableWood = Get("TableWood", new Color32(138, 75, 46, 255));
         public readonly Material Cushion = Get("Cushion", new Color32(232, 178, 58, 255));
-        public readonly Material TokenSalmon = Get("TokenSalmon", new Color32(240, 138, 108, 255));
-        public readonly Material TokenCream = Get("TokenCream", new Color32(245, 230, 200, 255));
         public readonly Material SellBin = Get("SellBin", new Color32(107, 122, 85, 255));
+
+        /// <summary>
+        /// One colour per dish level, walking round the colour wheel so neighbouring levels never look alike.
+        /// Every chain shares them; the chain shows in the shape.
+        /// </summary>
+        public static Material[] Levels(int count)
+        {
+            var materials = new Material[count];
+            for (int level = 1; level <= count; level++)
+            {
+                float hue = (level - 1) * LevelHueStep % 1f;
+                Color color = Color.HSVToRGB(hue, LevelSaturation, LevelValue);
+                materials[level - 1] = Get($"Level{level:00}", color);
+            }
+
+            return materials;
+        }
 
         private static Material Get(string name, Color color)
         {

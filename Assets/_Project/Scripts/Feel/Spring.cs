@@ -42,6 +42,9 @@ namespace SushiPanic.Feel
             Velocity = nextVelocity;
         }
 
+        public void Step(float target, SpringTuning tuning, float deltaTime) =>
+            Step(target, tuning.FrequencyHz, tuning.DampingRatio, deltaTime);
+
         /// <summary>Adds instant velocity, e.g. a punch when something is tapped.</summary>
         public void Impulse(float velocity) => Velocity += velocity;
 

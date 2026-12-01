@@ -11,8 +11,10 @@ Portfolio project focused on gameplay architecture, mobile performance and game 
 |---|---|
 | M0 · Slice spec | ✅ Done |
 | M1 · Project setup | ✅ Done |
-| M2 · Greybox, camera, gestures | 🔄 In progress |
-| M3–M10 | ⏳ Planned |
+| M2 · Greybox, camera, gestures | ✅ Done |
+| M3 · Domain core | ✅ Done |
+| M4 · Merge loop in 3D, Feel module, pooling | 🔄 In progress |
+| M5–M10 | ⏳ Planned |
 
 ## Tech
 
@@ -25,9 +27,9 @@ Portfolio project focused on gameplay architecture, mobile performance and game 
 
 | Assembly | Role |
 |---|---|
-| `SushiPanic.Domain` | Pure C# gameplay rules, no Unity references (enforced by the compiler and by tests) |
-| `SushiPanic.Feel` | Reusable, allocation-free game-feel primitives (springs, later tweens and shakes) |
-| `SushiPanic.Game` | Unity layer: composition root, camera, input routing, views, UI, feedback, save |
+| `SushiPanic.Domain` | Pure C# gameplay rules and the service registry, no Unity references (enforced by the compiler and by tests) |
+| `SushiPanic.Feel` | Reusable, allocation-free game-feel primitives: springs, tweens, easing, shakes, arcs, pools |
+| `SushiPanic.Game` | Unity layer: bootstrap, camera, input routing, views, UI, feedback, save |
 | `SushiPanic.Editor` | Project setup, scene builder, build scripts, framing capture, tooling |
 | `SushiPanic.Tests.EditMode` | Unit and architecture tests |
 
@@ -35,6 +37,8 @@ Highlights so far:
 - **Gesture routing as a tested state machine:** a drag that starts on an item never moves the camera, a second finger turns a pan into a pinch, and leftover fingers are ignored until lifted.
 - **Exact orthographic camera maths:** pan and pinch keep the world point under the finger fixed, solved analytically instead of with raycasts.
 - **Scene built from code:** the greybox layout lives in `MainSceneBuilder`, so it is reviewable in diffs and rebuildable at will.
+- **Rules apart from presentation:** the board, stations, gates and wallet are plain C# services. Views only mirror their events, so every rule is unit-tested without a scene.
+- **Zero allocations while playing, proven by tests:** dragging, merging, tapping and item motion are checked with Unity's GC-allocation constraint, and the development build shows bytes allocated per frame.
 
 ## Getting started
 

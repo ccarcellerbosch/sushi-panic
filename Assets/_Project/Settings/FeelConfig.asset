@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18cee1cca40a64b4bb86426e10c55acf, type: 3}
+  m_Name: FeelConfig
+  m_EditorClassIdentifier: 
+  _item:
+    _liftMetres: 0.3
+    _pickedScale: 1.2
+    _followSharpness: 30
+    _tiltDegreesPerMetrePerSecond: 5
+    _maxTiltDegrees: 16
+    _tiltSharpness: 14
+    _settle:
+      _frequencyHz: 4.5
+      _dampingRatio: 0.5
+    _scale:
+      _frequencyHz: 6
+      _dampingRatio: 0.45
+    _squash:
+      _frequencyHz: 5
+      _dampingRatio: 0.3
+    _squashBulge: 0.5
+    _spawnHeightMetres: 0.9
+    _spawnArc:
+      _heightMetres: 0.7
+      _durationSeconds: 0.38
+      _ease: 1
+    _landSquashImpulse: 5
+    _mergePull:
+      _heightMetres: 0.05
+      _durationSeconds: 0.09
+      _ease: 3
+    _mergePopStartScale: 0.55
+    _mergePop:
+      _frequencyHz: 5
+      _dampingRatio: 0.3
+    _sellArc:
+      _heightMetres: 0.6
+      _durationSeconds: 0.3
+      _ease: 1
+    _matchPulseImpulse: 3
+    _hoverWobbleImpulse: 4
+    _no:
+      _amplitude: 0.06
+      _frequencyHz: 9
+      _durationSeconds: 0.35
+  _station:
+    _squashImpulse: 7
+    _squash:
+      _frequencyHz: 5
+      _dampingRatio: 0.3
+    _squashBulge: 0.5
+    _no:
+      _amplitude: 0.08
+      _frequencyHz: 10
+      _durationSeconds: 0.35
+  _sellBin:
+    _hoverScale: 1.15
+    _scale:
+      _frequencyHz: 6
+      _dampingRatio: 0.4
+    _swallowImpulse: 6
+    _dropMarginMetres: 0.2
+  _ui:
+    _buttonNo:
+      _amplitude: 14
+      _frequencyHz: 10
+      _durationSeconds: 0.35
