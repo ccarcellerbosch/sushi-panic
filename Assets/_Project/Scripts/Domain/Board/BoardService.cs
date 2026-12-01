@@ -63,22 +63,35 @@ namespace SushiPanic.Domain.Board
             return true;
         }
 
+        public DropOutcome PreviewDrop(int fromCell, DropTarget target) => Decide(fromCell, ItemIn(fromCell), target);
+
         public DropOutcome Drop(int fromCell, DropTarget target)
         {
             Item dragged = ItemIn(fromCell);
+            DropOutcome outcome = Decide(fromCell, dragged, target);
 
-            switch (target.Kind)
+            switch (outcome)
             {
-                case DropTargetKind.SellBin:
+                case DropOutcome.Sold:
                     Sell(fromCell, dragged);
-                    return DropOutcome.Sold;
+                    break;
 
-                case DropTargetKind.Cell when target.Cell != fromCell:
-                    return DropOnCell(fromCell, dragged, target.Cell);
+                case DropOutcome.Moved:
+                    _board.Move(fromCell, target.Cell);
+                    OnItemMoved?.Invoke(fromCell, target.Cell);
+                    break;
 
-                default:
-                    return DropOutcome.Returned;
+                case DropOutcome.Merged:
+                    Merge(fromCell, target.Cell);
+                    break;
+
+                case DropOutcome.Swapped:
+                    _board.Swap(fromCell, target.Cell);
+                    OnItemsSwapped?.Invoke(fromCell, target.Cell);
+                    break;
             }
+
+            return outcome;
         }
 
         public GatePurchase BuyGateAndMerge(int fromCell, int intoCell)
@@ -134,29 +147,19 @@ namespace SushiPanic.Domain.Board
             OnDishDiscovered = null;
         }
 
-        private DropOutcome DropOnCell(int fromCell, Item dragged, int targetCell)
+        private DropOutcome Decide(int fromCell, Item dragged, DropTarget target)
         {
-            if (!_board.TryGetItem(targetCell, out Item target))
+            switch (target.Kind)
             {
-                _board.Move(fromCell, targetCell);
-                OnItemMoved?.Invoke(fromCell, targetCell);
-                return DropOutcome.Moved;
+                case DropTargetKind.SellBin:
+                    return DropOutcome.Sold;
+
+                case DropTargetKind.Cell when target.Cell != fromCell:
+                    return _board.TryGetItem(target.Cell, out Item onTarget) ? DecideMerge(dragged, onTarget) : DropOutcome.Moved;
+
+                default:
+                    return DropOutcome.Returned;
             }
-
-            DropOutcome outcome = DecideMerge(dragged, target);
-            switch (outcome)
-            {
-                case DropOutcome.Merged:
-                    Merge(fromCell, targetCell);
-                    break;
-
-                case DropOutcome.Swapped:
-                    _board.Swap(fromCell, targetCell);
-                    OnItemsSwapped?.Invoke(fromCell, targetCell);
-                    break;
-            }
-
-            return outcome;
         }
 
         private DropOutcome DecideMerge(Item dragged, Item target)

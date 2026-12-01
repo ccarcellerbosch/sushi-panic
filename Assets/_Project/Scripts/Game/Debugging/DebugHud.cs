@@ -1,7 +1,11 @@
+using SushiPanic.Domain.Economy;
+using SushiPanic.Domain.Services;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
 using SushiPanic.Game.Platform;
 using SushiPanic.Game.UI;
+using TMPro;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -9,34 +13,43 @@ using UnityEngine.UI;
 namespace SushiPanic.Game.Debugging
 {
     /// <summary>
-    /// Development-only overlay: frame rate, board cell size in millimetres on this screen, and a camera reset.
-    /// Built in code, so it needs no prefab and never ships in release builds.
+    /// Development-only overlay: frame rate, managed allocations per frame, board cell size in millimetres on this
+    /// screen and coins, plus a camera reset and a coin cheat. Built in code, so it needs no prefab and never ships in
+    /// release builds. It allocates nothing per frame itself, so the GC line only shows the game's allocations.
     /// </summary>
     public sealed class DebugHud : MonoBehaviour
     {
         private const float RefreshIntervalSeconds = 0.25f;
+        private const int CheatCoins = 100;
+        private const string StatsFormat =
+            "{0} fps  |  worst {1:0.0} ms\nGC {2} B/frame (worst)\nCell {3:0.0} x {4:0.0} mm  |  zoom {5:0.0}\nCoins {6}";
 
         private static readonly Color PanelColor = new Color(0.05f, 0.06f, 0.1f, 0.72f);
         private static readonly Color ButtonColor = new Color(0.16f, 0.2f, 0.32f, 0.9f);
 
+        private readonly LazyService<IWalletService> _wallet = new LazyService<IWalletService>();
+
         private Camera _camera;
         private CameraRig _cameraRig;
         private BoardGrid _board;
-        private Font _font;
-        private Text _stats;
+        private TMP_Text _stats;
+        private ProfilerRecorder _gcAllocated;
 
         private float _windowTime;
         private int _windowFrames;
         private float _worstFrame;
+        private long _worstAllocatedBytes;
 
         public void Initialize(Camera camera, CameraRig cameraRig, BoardGrid board)
         {
             _camera = camera;
             _cameraRig = cameraRig;
             _board = board;
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _gcAllocated = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             BuildUi();
         }
+
+        private void OnDestroy() => _gcAllocated.Dispose();
 
         private void Update()
         {
@@ -49,25 +62,31 @@ namespace SushiPanic.Game.Debugging
             _windowTime += deltaTime;
             _windowFrames++;
             _worstFrame = Mathf.Max(_worstFrame, deltaTime);
+            if (_gcAllocated.Valid)
+            {
+                _worstAllocatedBytes = System.Math.Max(_worstAllocatedBytes, _gcAllocated.LastValue);
+            }
+
             if (_windowTime < RefreshIntervalSeconds)
             {
                 return;
             }
 
-            // Formatting allocates a string 4 times per second; acceptable for a development-only overlay.
             float dpi = ScreenDensity.Dpi;
             Vector2 cellPixels = BoardScreenMetrics.MeasureCellPixels(_camera, _board, new Vector2(Screen.width, Screen.height));
-            float cellWidth = ScreenDensity.PixelsToMillimetres(cellPixels.x, dpi);
-            float cellHeight = ScreenDensity.PixelsToMillimetres(cellPixels.y, dpi);
-
-            _stats.text =
-                $"{_windowFrames / _windowTime:0} fps · worst {_worstFrame * 1000f:0.0} ms\n" +
-                $"Cell {cellWidth:0.0} × {cellHeight:0.0} mm\n" +
-                $"Zoom {_cameraRig.Size:0.0}";
+            _stats.SetText(StatsFormat,
+                _windowFrames / _windowTime,
+                _worstFrame * 1000f,
+                _worstAllocatedBytes,
+                ScreenDensity.PixelsToMillimetres(cellPixels.x, dpi),
+                ScreenDensity.PixelsToMillimetres(cellPixels.y, dpi),
+                _cameraRig.Size,
+                _wallet.Value.Coins);
 
             _windowTime = 0f;
             _windowFrames = 0;
             _worstFrame = 0f;
+            _worstAllocatedBytes = 0;
         }
 
         private void BuildUi()
@@ -89,20 +108,23 @@ namespace SushiPanic.Game.Debugging
             safeArea.gameObject.AddComponent<SafeAreaFitter>();
 
             RectTransform panel = CreateRect("Stats", safeArea);
-            SetTopLeft(panel, new Vector2(24f, -24f), new Vector2(640f, 150f));
+            SetTopLeft(panel, new Vector2(24f, -24f), new Vector2(700f, 200f));
             var background = panel.gameObject.AddComponent<Image>();
             background.color = PanelColor;
             background.raycastTarget = false;
 
-            _stats = CreateText(panel, 32, TextAnchor.MiddleLeft);
+            _stats = CreateText(panel, 30f, TextAlignmentOptions.Left);
             Stretch(_stats.rectTransform, padding: 16f);
 
-            CreateButton(safeArea, "Reset view", new Vector2(24f, -192f), ResetCamera);
+            CreateButton(safeArea, "Reset view", new Vector2(24f, -242f), ResetCamera);
+            CreateButton(safeArea, "+100 coins", new Vector2(344f, -242f), AddCoins);
         }
 
         private void ResetCamera() => _cameraRig.ResetView(animate: true);
 
-        private void CreateButton(RectTransform parent, string label, Vector2 topLeft, UnityAction onClick)
+        private void AddCoins() => _wallet.Value.Add(CheatCoins);
+
+        private static void CreateButton(RectTransform parent, string label, Vector2 topLeft, UnityAction onClick)
         {
             RectTransform rect = CreateRect(label, parent);
             SetTopLeft(rect, topLeft, new Vector2(300f, 84f));
@@ -114,22 +136,20 @@ namespace SushiPanic.Game.Debugging
             button.targetGraphic = image;
             button.onClick.AddListener(onClick);
 
-            Text text = CreateText(rect, 30, TextAnchor.MiddleCenter);
+            TMP_Text text = CreateText(rect, 30f, TextAlignmentOptions.Center);
             text.text = label;
             Stretch(text.rectTransform);
         }
 
-        private Text CreateText(RectTransform parent, int fontSize, TextAnchor alignment)
+        private static TMP_Text CreateText(RectTransform parent, float fontSize, TextAlignmentOptions alignment)
         {
             RectTransform rect = CreateRect("Text", parent);
-            var text = rect.gameObject.AddComponent<Text>();
-            text.font = _font;
+            var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
             text.fontSize = fontSize;
             text.alignment = alignment;
             text.color = Color.white;
             text.raycastTarget = false;
-            text.horizontalOverflow = HorizontalWrapMode.Overflow;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
             return text;
         }
 

@@ -1,7 +1,10 @@
 using System;
 using System.IO;
+using SushiPanic.Domain.Board;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
+using SushiPanic.Game.Dishes;
+using SushiPanic.Game.Feedback;
 using SushiPanic.Game.Platform;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -12,8 +15,9 @@ using Object = UnityEngine.Object;
 namespace SushiPanic.Editor
 {
     /// <summary>
-    /// Renders the camera at the Xiaomi 13T Pro's portrait resolution (default zoom and fully zoomed out) and logs
-    /// the board cell size in millimetres on that screen, so visual changes can be checked without a device.
+    /// Renders the camera at the Xiaomi 13T Pro's portrait resolution (default zoom, fully zoomed out, and a full
+    /// board of sample dishes) and logs the board cell size in millimetres on that screen, so visual changes can be
+    /// checked without a device.
     /// Menu: Sushi Panic/Debug/Capture Framing. Batchmode: -executeMethod SushiPanic.Editor.FramingCapture.CaptureBatch
     /// </summary>
     public static class FramingCapture
@@ -49,6 +53,10 @@ namespace SushiPanic.Editor
                 var screenCenter = new Vector2(target.width * 0.5f, target.height * 0.5f);
                 rig.ZoomAt(rig.Size / rig.Framing.MaxSize, screenCenter);
                 CaptureView(camera, board, target, "zoomed_out");
+
+                rig.Initialize(camera, board.Center);
+                PlaceSampleDishes(board, camera);
+                CaptureView(camera, board, target, "full_board");
             }
             finally
             {
@@ -70,6 +78,24 @@ namespace SushiPanic.Editor
             {
                 Debug.LogException(exception);
                 EditorApplication.Exit(1);
+            }
+        }
+
+        // Every level of both chains, as a busy board would look, to check that levels stay readable on the cells.
+        private static void PlaceSampleDishes(BoardGrid board, Camera camera)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<ItemView>(ItemPrefabBuilder.PrefabPath);
+            var dishes = AssetDatabase.LoadAssetAtPath<DishCatalogue>(GameplayBuilder.DishCataloguePath);
+            var feel = new ItemFeel();
+            int cells = board.Columns * board.Rows;
+            for (int cell = 0; cell < cells; cell++)
+            {
+                var item = new Item(cell / 3 % 2, cell % 15 + 1);
+                ItemView view = Object.Instantiate(prefab);
+                view.Setup(feel, Vector3.right, camera.transform.rotation, dragHandler: null, onRetired: null);
+                view.Show(item, dishes.Mesh(item.Chain), dishes.Material(item));
+                view.AssignCell(cell, board.GetCellCenter(cell));
+                view.PlaceAtHome();
             }
         }
 

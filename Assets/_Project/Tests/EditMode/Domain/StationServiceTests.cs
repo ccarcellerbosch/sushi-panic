@@ -273,6 +273,21 @@ namespace SushiPanic.Tests.EditMode.Domain
             Assert.That(_game.Grid.EmptyCellCount, Is.Zero);
         }
 
+        [Test]
+        public void TappingAndTicking_AllocateNothing()
+        {
+            Start();
+            _game.Stations.OnChargesChanged += IgnoreCharges;
+            _game.Board.OnItemSpawned += IgnoreSpawn;
+
+            NoAllocation.Assert(() =>
+            {
+                _game.Stations.Tap(SushiStation);
+                AdvanceAndTick(10);
+                ClearBoard();
+            });
+        }
+
         private void Start(IRandom random = null) => _game = new DomainHarness(random);
 
         private void TapTimes(int taps)
@@ -287,6 +302,25 @@ namespace SushiPanic.Tests.EditMode.Domain
         {
             _game.Clock.AdvanceSeconds(seconds);
             _game.Stations.Tick();
+        }
+
+        private void ClearBoard()
+        {
+            for (int cell = 0; cell < _game.Grid.CellCount; cell++)
+            {
+                if (_game.Grid.TryGetItem(cell, out _))
+                {
+                    _game.Grid.Remove(cell);
+                }
+            }
+        }
+
+        private static void IgnoreCharges(int station, int charges)
+        {
+        }
+
+        private static void IgnoreSpawn(int cell, Item item, BoardPoint origin)
+        {
         }
     }
 }

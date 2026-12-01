@@ -11,6 +11,8 @@ namespace SushiPanic.Tests.EditMode.Domain
     {
         private const int Sushi = SpecCatalogue.Sushi;
         private const int Noodle = SpecCatalogue.Noodle;
+        private const int SellBinTarget = -1;
+        private const int NowhereTarget = -2;
 
         private DomainHarness _game;
 
@@ -232,6 +234,94 @@ namespace SushiPanic.Tests.EditMode.Domain
             Assert.That(_game.Board.TryUndoLastSale(), Is.False);
             Assert.That(_game.Wallet.Coins, Is.EqualTo(3));
             Assert.That(_game.Grid.TryGetItem(0, out _), Is.False);
+        }
+
+        [TestCase(1, DropOutcome.Merged)]
+        [TestCase(2, DropOutcome.Swapped)]
+        [TestCase(5, DropOutcome.Moved)]
+        [TestCase(0, DropOutcome.Returned)]
+        [TestCase(SellBinTarget, DropOutcome.Sold)]
+        [TestCase(NowhereTarget, DropOutcome.Returned)]
+        public void PreviewDrop_PredictsDrop(int target, DropOutcome expected)
+        {
+            _game.Place(0, Sushi, 1);
+            _game.Place(1, Sushi, 1);
+            _game.Place(2, Noodle, 1);
+
+            Assert.That(_game.Board.PreviewDrop(0, Target(target)), Is.EqualTo(expected));
+            Assert.That(_game.Board.Drop(0, Target(target)), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void PreviewDrop_PredictsTheGatePrompt()
+        {
+            _game.Place(0, Sushi, 2);
+            _game.Place(1, Sushi, 2);
+
+            Assert.That(_game.Board.PreviewDrop(0, DropTarget.OnCell(1)), Is.EqualTo(DropOutcome.GateLocked));
+        }
+
+        [Test]
+        public void PreviewDrop_ChangesNothing()
+        {
+            var events = new List<string>();
+            _game.Board.OnItemMoved += (from, to) => events.Add("moved");
+            _game.Board.OnItemsMerged += (from, into, result) => events.Add("merged");
+            _game.Board.OnItemsSwapped += (first, second) => events.Add("swapped");
+            _game.Board.OnItemSold += (cell, item, coins) => events.Add("sold");
+            _game.Board.OnDishDiscovered += (item, bonus) => events.Add("discovered");
+            _game.Place(0, Sushi, 1);
+            _game.Place(1, Sushi, 1);
+
+            _game.Board.PreviewDrop(0, DropTarget.OnCell(1));
+            _game.Board.PreviewDrop(0, DropTarget.OnCell(5));
+            _game.Board.PreviewDrop(0, DropTarget.SellBin);
+
+            Assert.That(events, Is.Empty);
+            Assert.That(_game.Wallet.Coins, Is.Zero);
+            Assert.That(_game.ItemAt(0), Is.EqualTo(new Item(Sushi, 1)));
+            Assert.That(_game.ItemAt(1), Is.EqualTo(new Item(Sushi, 1)));
+            Assert.That(_game.Grid.EmptyCellCount, Is.EqualTo(_game.Grid.CellCount - 2));
+        }
+
+        [Test]
+        public void PreviewDrop_FromAnEmptyCell_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => _game.Board.PreviewDrop(0, DropTarget.OnCell(1)));
+        }
+
+        [Test]
+        public void PreviewingAndDropping_AllocateNothing()
+        {
+            _game.Board.OnItemMoved += IgnoreTwoCells;
+            _game.Board.OnItemsMerged += IgnoreMerge;
+            _game.Board.OnItemsSwapped += IgnoreTwoCells;
+
+            NoAllocation.Assert(() =>
+            {
+                _game.Place(0, Sushi, 1);
+                _game.Place(1, Sushi, 1);
+                _game.Place(2, Noodle, 1);
+                _game.Board.PreviewDrop(0, DropTarget.OnCell(1));
+                _game.Board.Drop(0, DropTarget.OnCell(1));
+                _game.Board.Drop(1, DropTarget.OnCell(2));
+                _game.Board.Drop(2, DropTarget.OnCell(3));
+                _game.Grid.Remove(1);
+                _game.Grid.Remove(3);
+            });
+        }
+
+        private static DropTarget Target(int target) =>
+            target == SellBinTarget ? DropTarget.SellBin :
+            target == NowhereTarget ? DropTarget.Nowhere :
+            DropTarget.OnCell(target);
+
+        private static void IgnoreTwoCells(int first, int second)
+        {
+        }
+
+        private static void IgnoreMerge(int from, int into, Item result)
+        {
         }
     }
 }

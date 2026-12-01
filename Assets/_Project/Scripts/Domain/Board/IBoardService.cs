@@ -36,6 +36,9 @@ namespace SushiPanic.Domain.Board
         /// <summary>Applies the drop rules to the item in <paramref name="fromCell"/>.</summary>
         DropOutcome Drop(int fromCell, DropTarget target);
 
+        /// <summary>What <see cref="Drop"/> would do, without doing it. Views use it to highlight targets while dragging.</summary>
+        DropOutcome PreviewDrop(int fromCell, DropTarget target);
+
         /// <summary>
         /// Answers the gate prompt with "buy": buys the gate the merge of these two cells needs, then merges them.
         /// Nothing changes unless the result is <see cref="GatePurchase.Bought"/>.

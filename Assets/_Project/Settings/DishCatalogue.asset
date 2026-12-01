@@ -1,0 +1,84 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03872a781d139c74d90eae3120a59461, type: 3}
+  m_Name: DishCatalogue
+  m_EditorClassIdentifier: 
+  _chains:
+  - _id: sushi
+    _dishNames:
+    - Salmon Sashimi
+    - Sashimi Trio
+    - Salmon Maki
+    - Maki Set
+    - Futomaki
+    - Tuna Nigiri
+    - Nigiri Pair
+    - Uramaki
+    - Dragon Roll
+    - Rainbow Roll
+    - Temaki Trio
+    - Chirashi Bowl
+    - Sushi Bento
+    - Sushi Boat
+    - Grand Omakase Platter
+    _mesh: {fileID: 4300000, guid: 15c7a1d6c69e7b34db94983aa34bd041, type: 2}
+  - _id: noodle
+    _dishNames:
+    - Fresh Noodles
+    - Zaru Soba
+    - Kake Udon
+    - Kitsune Udon
+    - Yakisoba
+    - Shoyu Ramen
+    - Miso Ramen
+    - Tonkotsu Ramen
+    - Chashu Ramen
+    - Tantanmen
+    - Tsukemen
+    - Seafood Ramen
+    - Ramen Set
+    - Noodle Feast
+    - Golden Ramen Pot
+    _mesh: {fileID: 4300000, guid: 1c0ebbf3aebff834290860227156da67, type: 2}
+  _ingredients:
+  - _id: nori
+    _displayName: Nori
+  - _id: tuna
+    _displayName: Tuna
+  - _id: unagi
+    _displayName: Unagi
+  - _id: ikura
+    _displayName: Ikura
+  - _id: dashi
+    _displayName: Dashi
+  - _id: ramen_egg
+    _displayName: Ramen Egg
+  - _id: chashu
+    _displayName: Chashu
+  - _id: shrimp
+    _displayName: Shrimp
+  _levelMaterials:
+  - {fileID: 2100000, guid: c6e22b064d408aa428e178f0732d72d4, type: 2}
+  - {fileID: 2100000, guid: be44d05070f85a64397874ce855508a3, type: 2}
+  - {fileID: 2100000, guid: e1823dc040a2b10408c44fcac3f852de, type: 2}
+  - {fileID: 2100000, guid: 609706b1eb4d79142afd5c969ba12455, type: 2}
+  - {fileID: 2100000, guid: 2a7b270801fd49147829729a02948852, type: 2}
+  - {fileID: 2100000, guid: faa9f2ce694bbc34990ad72aa8fb76a1, type: 2}
+  - {fileID: 2100000, guid: 062476b60b05c494f81c99800284cc74, type: 2}
+  - {fileID: 2100000, guid: ebd7c79bf8238bd40aca56275c00177e, type: 2}
+  - {fileID: 2100000, guid: 1df955203607763449e9993a8c0e1d40, type: 2}
+  - {fileID: 2100000, guid: 3ec7559c6d9f1da4c9fbb4c86b1b3dad, type: 2}
+  - {fileID: 2100000, guid: 86e610aecab79de479312bdc80140085, type: 2}
+  - {fileID: 2100000, guid: 2c7e9bf6e5fba6d4d9325b044c1db691, type: 2}
+  - {fileID: 2100000, guid: bb9fb70cb00eb0c41902ce3992a0a60b, type: 2}
+  - {fileID: 2100000, guid: 5ba56f788a9f26f41a7df29306dc0772, type: 2}
+  - {fileID: 2100000, guid: 38ca521a514af884f91347e81e035166, type: 2}

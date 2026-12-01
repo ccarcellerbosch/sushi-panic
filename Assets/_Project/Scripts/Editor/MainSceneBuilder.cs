@@ -1,13 +1,15 @@
 using System;
 using System.IO;
+using SushiPanic.Domain.Catalogue;
 using SushiPanic.Game;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
 using SushiPanic.Game.Debugging;
+using SushiPanic.Game.Dishes;
 using SushiPanic.Game.Feedback;
-using SushiPanic.Game.Greybox;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Rules;
+using SushiPanic.Game.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -17,7 +19,6 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using static SushiPanic.Editor.GreyboxPrimitives;
-using Object = UnityEngine.Object;
 
 namespace SushiPanic.Editor
 {
@@ -33,19 +34,14 @@ namespace SushiPanic.Editor
     {
         public const string ScenePath = "Assets/_Project/Scenes/Main.unity";
 
-        private const string RulesSettingsPath ="Assets/_Project/Settings/RulesSettings.asset";
+        private const string RulesSettingsPath = "Assets/_Project/Settings/RulesSettings.asset";
         private const string GestureSettingsPath = "Assets/_Project/Settings/GestureSettings.asset";
-        private const int BoardCells = 6;
-        private const float CellSize = 0.6f;
-        private const float BoardSurfaceHeight = 0.3f;
-        private const float TileThickness = 0.05f;
+        private const string FeelConfigPath = "Assets/_Project/Settings/FeelConfig.asset";
         private const float WallHeight = 2.4f;
         private const float WallThickness = 0.2f;
         private const float DoorwayMinZ = 2.4f;
         private const float DoorwayMaxZ = 3.6f;
-        private const float TokenDiameter = 0.44f;
 
-        private static readonly Vector3 BoardOrigin = new Vector3(-1.8f, BoardSurfaceHeight, -4.2f);
         private static readonly Vector2 FloorSize = new Vector2(7.2f, 9.6f);
         private static readonly Color NightBackground = new Color32(20, 26, 46, 255);
 
@@ -55,40 +51,46 @@ namespace SushiPanic.Editor
             ProjectSetup.EnsureInteractableLayer();
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var palette = new GreyboxPalette();
+            var rulesSettings = EditorAssets.GetOrCreateAsset<RulesSettings>(RulesSettingsPath);
+            var gestureSettings = EditorAssets.GetOrCreateAsset<GestureSettings>(GestureSettingsPath);
+            var feel = EditorAssets.GetOrCreateAsset<FeelConfig>(FeelConfigPath);
+            GameCatalogue rules = rulesSettings.ToCatalogue();
 
             ConfigureLighting();
             Camera camera = CreateCamera();
             var cameraRig = new GameObject("Camera Rig").AddComponent<CameraRig>();
             CreateKeyLight();
-
             CreateEnvironment(palette);
-            BoardGrid board = CreateBoard(palette);
-            CreateStations(palette);
-            CreateSellBin(palette);
-            DragTestToken[] tokens = CreateTestTokens(board, palette);
             CreateDiningArea(palette);
+
+            BoardGrid board = GameplayBuilder.CreateBoard(rules, palette);
+
+            // Pose the camera now: world labels face it, and the Scene and Game views match what the player sees.
+            cameraRig.Initialize(camera, board.Center);
+
+            GameplayBuilder.CreateStations(rules, board, palette, feel, camera);
+            SellBinView sellBin = GameplayBuilder.CreateSellBin(palette, feel);
+            DishCatalogue dishes = GameplayBuilder.CreateDishCatalogue(rules);
+
+            RectTransform ui = UiBuilder.CreateCanvas();
+            UiBuilder.BuildUndoToast(ui);
+            GatePromptView gatePrompt = UiBuilder.BuildGatePrompt(ui, dishes, feel);
+            GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dishes, feel, camera);
 
             EventSystem eventSystem = CreateEventSystem();
             var pointerInput = new GameObject("Pointer Input").AddComponent<PointerInput>();
             var debugHud = new GameObject("Debug HUD").AddComponent<DebugHud>();
-            var gestureSettings = EditorAssets.GetOrCreateAsset<GestureSettings>(GestureSettingsPath);
-            var rulesSettings = EditorAssets.GetOrCreateAsset<RulesSettings>(RulesSettingsPath);
 
             var bootstrap = new GameObject("GameBootstrap").AddComponent<GameBootstrap>();
-            var serialized = new SerializedObject(bootstrap);
-            SetReference(serialized, "_rules", rulesSettings);
-            SetReference(serialized, "_camera", camera);
-            SetReference(serialized, "_cameraRig", cameraRig);
-            SetReference(serialized, "_pointerInput", pointerInput);
-            SetReference(serialized, "_eventSystem", eventSystem);
-            SetReference(serialized, "_board", board);
-            SetReference(serialized, "_gestureSettings", gestureSettings);
-            SetReference(serialized, "_debugHud", debugHud);
-            SetReferences(serialized, "_testTokens", tokens);
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-
-            // Pose the camera in edit mode too, so the Scene and Game views match what the player sees.
-            cameraRig.Initialize(camera, board.Center);
+            SerializedFields.Set(bootstrap, "_rules", rulesSettings);
+            SerializedFields.Set(bootstrap, "_dishes", dishes);
+            SerializedFields.Set(bootstrap, "_camera", camera);
+            SerializedFields.Set(bootstrap, "_cameraRig", cameraRig);
+            SerializedFields.Set(bootstrap, "_pointerInput", pointerInput);
+            SerializedFields.Set(bootstrap, "_eventSystem", eventSystem);
+            SerializedFields.Set(bootstrap, "_board", board);
+            SerializedFields.Set(bootstrap, "_gestureSettings", gestureSettings);
+            SerializedFields.Set(bootstrap, "_debugHud", debugHud);
 
             EditorAssets.EnsureFolder(Path.GetDirectoryName(ScenePath));
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -175,80 +177,6 @@ namespace SushiPanic.Editor
                 new Vector3(WallThickness, 0.5f, DoorwayMaxZ - DoorwayMinZ), palette.Wall);
         }
 
-        private static BoardGrid CreateBoard(GreyboxPalette palette)
-        {
-            float boardSize = BoardCells * CellSize;
-            Vector3 boardCenter = BoardOrigin + new Vector3(boardSize * 0.5f, 0f, boardSize * 0.5f);
-            float counterHeight = BoardSurfaceHeight - TileThickness;
-
-            Box("Board Counter", null, new Vector3(boardCenter.x, counterHeight * 0.5f, boardCenter.z),
-                new Vector3(boardSize + 0.3f, counterHeight, boardSize + 0.3f), palette.BoardFrame);
-
-            var board = new GameObject("Board").AddComponent<BoardGrid>();
-            board.transform.position = BoardOrigin;
-            board.Configure(BoardCells, BoardCells, CellSize);
-
-            for (int x = 0; x < BoardCells; x++)
-            {
-                for (int z = 0; z < BoardCells; z++)
-                {
-                    Material material = (x + z) % 2 == 0 ? palette.TileLight : palette.TileDark;
-                    Box($"Cell {x},{z}", board.transform,
-                        new Vector3((x + 0.5f) * CellSize, -TileThickness * 0.5f, (z + 0.5f) * CellSize),
-                        new Vector3(CellSize - 0.04f, TileThickness, CellSize - 0.04f), material);
-                }
-            }
-
-            return board;
-        }
-
-        private static void CreateStations(GreyboxPalette palette)
-        {
-            Transform root = Group("Stations");
-            CreateStation("Sushi Station", root, new Vector3(-1f, 0f, 0.25f), palette.SushiStation, palette.Wall);
-            CreateStation("Noodle Station", root, new Vector3(1f, 0f, 0.25f), palette.NoodleStation, palette.Wall);
-        }
-
-        private static void CreateStation(string name, Transform parent, Vector3 position, Material body, Material roof)
-        {
-            // Pivot at the base, so the tap squash stays grounded.
-            Transform station = Group(name, parent);
-            station.localPosition = position;
-            station.gameObject.layer = GameLayers.Interactable;
-            Box("Body", station, new Vector3(0f, 0.45f, 0f), new Vector3(1f, 0.9f, 0.9f), body);
-            Box("Roof", station, new Vector3(0f, 0.98f, 0f), new Vector3(1.15f, 0.16f, 1.05f), roof);
-
-            var collider = station.gameObject.AddComponent<BoxCollider>();
-            collider.center = new Vector3(0f, 0.53f, 0f);
-            collider.size = new Vector3(1.15f, 1.06f, 1.05f);
-            station.gameObject.AddComponent<SquashOnTap>();
-        }
-
-        private static void CreateSellBin(GreyboxPalette palette)
-        {
-            Transform bin = Group("Sell Bin");
-            bin.localPosition = new Vector3(2.5f, 0f, -3.7f);
-            Cylinder("Body", bin, new Vector3(0f, 0.28f, 0f), 0.6f, 0.56f, palette.SellBin);
-        }
-
-        private static DragTestToken[] CreateTestTokens(BoardGrid board, GreyboxPalette palette)
-        {
-            Vector2Int[] cells = { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(3, 2), new Vector2Int(5, 5) };
-            Transform root = Group("Test Tokens (M2)");
-            var tokens = new DragTestToken[cells.Length];
-
-            for (int i = 0; i < cells.Length; i++)
-            {
-                Vector3 position = board.GetCellCenter(cells[i]) + Vector3.up * (TokenDiameter * 0.5f);
-                Material material = i % 2 == 0 ? palette.TokenSalmon : palette.TokenCream;
-                GameObject token = Create(PrimitiveType.Sphere, $"Token {i}", root, position, Vector3.one * TokenDiameter, material, keepCollider: true);
-                token.layer = GameLayers.Interactable;
-                tokens[i] = token.AddComponent<DragTestToken>();
-            }
-
-            return tokens;
-        }
-
         private static void CreateDiningArea(GreyboxPalette palette)
         {
             Transform root = Group("Dining Area");
@@ -272,22 +200,5 @@ namespace SushiPanic.Editor
             go.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
             return go.GetComponent<EventSystem>();
         }
-
-        private static void SetReference(SerializedObject serialized, string field, Object value) =>
-            FindProperty(serialized, field).objectReferenceValue = value;
-
-        private static void SetReferences(SerializedObject serialized, string field, Object[] values)
-        {
-            SerializedProperty property = FindProperty(serialized, field);
-            property.arraySize = values.Length;
-            for (int i = 0; i < values.Length; i++)
-            {
-                property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
-            }
-        }
-
-        private static SerializedProperty FindProperty(SerializedObject serialized, string field) =>
-            serialized.FindProperty(field)
-            ?? throw new InvalidOperationException($"{serialized.targetObject.GetType().Name} has no serialized field '{field}'.");
     }
 }

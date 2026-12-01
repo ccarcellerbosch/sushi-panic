@@ -1,10 +1,12 @@
+using SushiPanic.Domain.Board;
 using UnityEngine;
 
 namespace SushiPanic.Game.Board
 {
     /// <summary>
     /// Maps board cells to world space. The transform sits on the board's top surface at the outer corner of
-    /// cell (0, 0). The grid is axis-aligned: columns run along +X, rows along +Z.
+    /// cell (0, 0). The grid is axis-aligned: columns run along +X, rows along +Z. Cell indices follow the domain:
+    /// <c>index = y * Columns + x</c>, with row 0 nearest the player.
     /// </summary>
     public sealed class BoardGrid : MonoBehaviour
     {
@@ -28,14 +30,30 @@ namespace SushiPanic.Game.Board
             _cellSize = Mathf.Max(0.05f, cellSize);
         }
 
-        public Vector3 GetCellCenter(Vector2Int cell) =>
-            transform.position + new Vector3((cell.x + 0.5f) * _cellSize, 0f, (cell.y + 0.5f) * _cellSize);
+        public Vector3 GetCellCenter(Vector2Int cell) => ToWorld(new BoardPoint(cell.x, cell.y));
+
+        public Vector3 GetCellCenter(int index) => GetCellCenter(CellAt(index));
+
+        public int IndexOf(Vector2Int cell) => cell.y * _columns + cell.x;
+
+        public Vector2Int CellAt(int index) => new Vector2Int(index % _columns, index / _columns);
+
+        /// <summary>A domain board point on the surface. Points may lie off the board, like a station's output.</summary>
+        public Vector3 ToWorld(BoardPoint point) =>
+            transform.position + new Vector3((point.X + 0.5f) * _cellSize, 0f, (point.Y + 0.5f) * _cellSize);
 
         public bool TryGetCell(Vector3 worldPoint, out Vector2Int cell)
         {
             Vector3 local = worldPoint - transform.position;
             cell = new Vector2Int(Mathf.FloorToInt(local.x / _cellSize), Mathf.FloorToInt(local.z / _cellSize));
             return cell.x >= 0 && cell.x < _columns && cell.y >= 0 && cell.y < _rows;
+        }
+
+        public bool TryGetCellIndex(Vector3 worldPoint, out int index)
+        {
+            bool isOnBoard = TryGetCell(worldPoint, out Vector2Int cell);
+            index = isOnBoard ? IndexOf(cell) : -1;
+            return isOnBoard;
         }
 
         /// <summary>Intersects a ray with the (infinite) board surface plane.</summary>
