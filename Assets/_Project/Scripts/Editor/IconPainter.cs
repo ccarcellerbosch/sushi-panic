@@ -7,19 +7,23 @@ namespace SushiPanic.Editor
 {
     /// <summary>
     /// Paints the HUD icons of the M8 mockup and the particle textures of the feedback effects from simple shapes
-    /// (circles, rounded boxes, triangles, strokes, glows) with anti-aliased edges: a shop, a chair, a check mark and
-    /// a paw-print coin as sprites; dots, rings, sparkles, hearts, squares and coins as textures.
+    /// (circles, rounded boxes, triangles, strokes, glows) with anti-aliased edges: a shop, a chair, a check mark, a
+    /// paw-print coin and the tutorial's paw and chef as sprites; dots, rings, sparkles, hearts, squares and coins as textures.
     /// </summary>
     internal static class IconPainter
     {
         private const string Folder = "Assets/_Project/Textures/UI";
         private const int Size = 128;
+        private const int PortraitSize = 256;
 
         private static readonly Color Glyph = Color.white;
         private static readonly Color Gold = new Color32(244, 190, 64, 255);
         private static readonly Color GoldRim = new Color32(214, 148, 40, 255);
         private static readonly Color PawBrown = new Color32(150, 92, 34, 255);
         private static readonly Color Cream = new Color32(255, 246, 228, 255);
+        private static readonly Color Outline = new Color32(74, 44, 32, 255);
+        private static readonly Color Ginger = new Color32(226, 140, 64, 255);
+        private static readonly Color Blush = new Color32(240, 150, 150, 255);
 
         public static Sprite Shop() => Paint("Icon_Shop", canvas =>
         {
@@ -66,6 +70,50 @@ namespace SushiPanic.Editor
             canvas.Circle(96, 58, 12 + grow, color);
         }
 
+        /// <summary>Mochi, the chef who hosts the tutorial: a calico cat in a chef's hat, painted at twice the icons' size.</summary>
+        public static Sprite ChefPortrait() => Paint("Portrait_Chef", PaintChef, PortraitSize);
+
+        private static void PaintChef(Canvas canvas)
+        {
+            // Ears behind the head, then the head, its calico patches and the face, then the hat over the brow.
+            canvas.Triangle(new Vector2(52, 150), new Vector2(60, 70), new Vector2(112, 112), Outline);
+            canvas.Triangle(new Vector2(204, 150), new Vector2(196, 70), new Vector2(144, 112), Outline);
+            canvas.Triangle(new Vector2(64, 142), new Vector2(68, 86), new Vector2(104, 116), Cream);
+            canvas.Triangle(new Vector2(192, 142), new Vector2(188, 86), new Vector2(152, 116), Cream);
+            canvas.Triangle(new Vector2(74, 132), new Vector2(76, 100), new Vector2(98, 118), Blush);
+            canvas.Triangle(new Vector2(182, 132), new Vector2(180, 100), new Vector2(158, 118), Blush);
+
+            canvas.Circle(128, 164, 78, Outline);
+            canvas.Circle(128, 164, 72, Cream);
+            canvas.Circle(94, 142, 30, Ginger);
+            canvas.Circle(166, 138, 26, Outline);
+
+            canvas.Circle(102, 168, 9, Outline);
+            canvas.Circle(154, 168, 9, Outline);
+            canvas.Circle(105, 164, 3, Color.white);
+            canvas.Circle(157, 164, 3, Color.white);
+            canvas.Circle(84, 194, 11, Blush);
+            canvas.Circle(172, 194, 11, Blush);
+            canvas.Triangle(new Vector2(119, 186), new Vector2(137, 186), new Vector2(128, 196), Blush);
+            canvas.Stroke(new Vector2(128, 196), new Vector2(117, 206), 4, Outline);
+            canvas.Stroke(new Vector2(128, 196), new Vector2(139, 206), 4, Outline);
+            canvas.Stroke(new Vector2(66, 188), new Vector2(34, 180), 3, Outline);
+            canvas.Stroke(new Vector2(66, 198), new Vector2(34, 204), 3, Outline);
+            canvas.Stroke(new Vector2(190, 188), new Vector2(222, 180), 3, Outline);
+            canvas.Stroke(new Vector2(190, 198), new Vector2(222, 204), 3, Outline);
+
+            Hat(canvas, Outline, grow: 5f);
+            Hat(canvas, Color.white, grow: 0f);
+        }
+
+        private static void Hat(Canvas canvas, Color color, float grow)
+        {
+            canvas.Circle(96, 58, 30 + grow, color);
+            canvas.Circle(160, 58, 30 + grow, color);
+            canvas.Circle(128, 44, 36 + grow, color);
+            canvas.RoundedBox(128, 92, 56 + grow, 18 + grow, 8, color);
+        }
+
         private static void PaintPawCoin(Canvas canvas)
         {
             canvas.Circle(64, 64, 60, GoldRim);
@@ -107,22 +155,22 @@ namespace SushiPanic.Editor
 
         public static Texture2D Coin() => PaintTexture("Particle_Coin", PaintPawCoin);
 
-        private static Sprite Paint(string name, Action<Canvas> draw)
+        private static Sprite Paint(string name, Action<Canvas> draw, int size = Size)
         {
-            string path = Save(name, draw);
+            string path = Save(name, draw, size);
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.alphaIsTransparency = true;
             importer.mipmapEnabled = false;
-            importer.maxTextureSize = Size;
+            importer.maxTextureSize = size;
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
         private static Texture2D PaintTexture(string name, Action<Canvas> draw)
         {
-            string path = Save(name, draw);
+            string path = Save(name, draw, Size);
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             importer.textureType = TextureImporterType.Default;
             importer.alphaIsTransparency = true;
@@ -133,12 +181,12 @@ namespace SushiPanic.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        private static string Save(string name, Action<Canvas> draw)
+        private static string Save(string name, Action<Canvas> draw, int size)
         {
-            var canvas = new Canvas(Size);
+            var canvas = new Canvas(size);
             draw(canvas);
 
-            var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, mipChain: false);
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false);
             texture.SetPixels(canvas.Pixels);
             texture.Apply();
             byte[] png = texture.EncodeToPNG();

@@ -36,6 +36,8 @@ namespace SushiPanic.Game.UI
         private int _fromCell;
         private int _intoCell;
 
+        public bool IsOpen => _panel.activeSelf;
+
         private void Awake()
         {
             _buy.onClick.AddListener(Buy);

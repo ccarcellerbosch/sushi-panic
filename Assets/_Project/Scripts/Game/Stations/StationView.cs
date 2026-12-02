@@ -31,6 +31,12 @@ namespace SushiPanic.Game.Stations
         [SerializeField] private Camera _camera;
         [SerializeField] private VfxPlayer _vfx;
 
+        [Header("While charging")]
+        [Tooltip("Fills once per charge: how close the next dish is.")]
+        [SerializeField] private Renderer _progressRing;
+        [Tooltip("Works while the station charges.")]
+        [SerializeField] private Transform _chef;
+
         private readonly LazyService<IStationService> _stations = new LazyService<IStationService>();
 
         private Vector3 _restPosition;
@@ -39,9 +45,16 @@ namespace SushiPanic.Game.Stations
         private Spring _squash;
         private Shake _shake;
         private BarFill _chargeBarFill;
+        private MaterialPropertyBlock _ringBlock;
+        private Vector3 _chefRestPosition;
+        private Quaternion _chefRestRotation;
+        private bool _isCharging;
+        private float _workTime;
 
         // Where puffs and flashes appear: about the counter's top.
         private const float EffectHeightMetres = 0.9f;
+
+        private static readonly int FillId = Shader.PropertyToID("_Fill");
 
         private StationFeel Feel => _feel.Station;
 
@@ -51,6 +64,9 @@ namespace SushiPanic.Game.Stations
             _baseScale = transform.localScale;
             _shakeAxis = Vector3.ProjectOnPlane(_camera.transform.right, Vector3.up).normalized;
             _chargeBarFill = new BarFill(_chargeFill);
+            _ringBlock = new MaterialPropertyBlock();
+            _chefRestPosition = _chef.localPosition;
+            _chefRestRotation = _chef.localRotation;
 
             IStationService stations = _stations.Value;
             stations.OnChargesChanged += HandleChargesChanged;
@@ -145,6 +161,7 @@ namespace SushiPanic.Game.Stations
             IStationService stations = _stations.Value;
             bool isUnlocked = stations.IsUnlocked(_station);
             _chargeBar.SetActive(isUnlocked);
+            SetCharging(isUnlocked && stations.Charges(_station) < stations.Capacity(_station));
             if (isUnlocked)
             {
                 int charges = stations.Charges(_station);
@@ -166,12 +183,51 @@ namespace SushiPanic.Game.Stations
             transform.localScale = Vector3.Scale(_baseScale, SquashStretch.Scale(1f, _squash.Value, Feel.SquashBulge));
             transform.localPosition = _restPosition + _shakeAxis * offset;
 
+            if (_isCharging)
+            {
+                ShowCharging(deltaTime);
+            }
+
             if (_squash.IsSettled(0f) && !_shake.IsRunning)
             {
                 _squash = default;
                 transform.localScale = _baseScale;
                 transform.localPosition = _restPosition;
-                enabled = false;
+
+                // A charging station stays awake for its ring and its chef.
+                enabled = _isCharging;
+            }
+        }
+
+        // The ring shows the next charge coming; the chef chops away until the counter is full.
+        private void ShowCharging(float deltaTime)
+        {
+            _ringBlock.SetFloat(FillId, _stations.Value.RechargeProgress(_station));
+            _progressRing.SetPropertyBlock(_ringBlock);
+
+            _workTime += deltaTime;
+            float beat = Mathf.Sin(_workTime * Feel.ChefWorkHz * 2f * Mathf.PI);
+            _chef.localPosition = _chefRestPosition + Vector3.up * (Mathf.Abs(beat) * Feel.ChefBobMetres);
+            _chef.localRotation = _chefRestRotation * Quaternion.Euler(beat * Feel.ChefNodDegrees, 0f, 0f);
+        }
+
+        private void SetCharging(bool isCharging)
+        {
+            if (isCharging == _isCharging)
+            {
+                return;
+            }
+
+            _isCharging = isCharging;
+            _progressRing.gameObject.SetActive(isCharging);
+            if (isCharging)
+            {
+                enabled = true;
+            }
+            else
+            {
+                _chef.localPosition = _chefRestPosition;
+                _chef.localRotation = _chefRestRotation;
             }
         }
     }

@@ -56,6 +56,8 @@ namespace SushiPanic.Game.Furniture
         private FloorCell _grab;
         private bool _isEditing;
 
+        public bool IsEditing => _isEditing;
+
         /// <summary>
         /// Places a piece from the inventory on the free spot nearest the middle of the dining area on screen, and
         /// selects it in edit mode, so the player can move it where they want. False, with a toast, when the floor has

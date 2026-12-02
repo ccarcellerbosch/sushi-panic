@@ -1,8 +1,6 @@
-using System.Collections.Generic;
 using NUnit.Framework;
 using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Catalogue;
-using SushiPanic.Domain.Floor;
 using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Tutorial;
@@ -10,23 +8,24 @@ using SushiPanic.Domain.Tutorial;
 namespace SushiPanic.Tests.EditMode.Domain
 {
     /// <summary>
-    /// The tutorial's beats (spec §8, §15 DoD 1): cook, merge, serve, upgrade, decorate. The station's draws are
-    /// scripted to cook the level-1 dish every time.
+    /// The tutorial's side of the rules (spec §8, §15 DoD 1): its saved progress, and the answers the chapters ask
+    /// for. The station's draws are scripted to cook the level-1 dish every time.
     /// </summary>
     public sealed class TutorialServiceTests
     {
         private const int SushiStation = SpecCatalogue.SushiStation;
 
+        // The spec's cheapest first upgrade and decoration.
+        private const int CapacityLevel2Cost = 30;
+        private const int BambooPrice = 40;
+
         private DomainHarness _game;
-        private List<TutorialStep> _changes;
 
         [SetUp]
         public void SetUp()
         {
             ServiceLocator.Clear();
             _game = new DomainHarness(new ScriptedRandom(0, 0, 0, 0, 0, 0));
-            _changes = new List<TutorialStep>();
-            _game.Tutorial.OnStepChanged += step => _changes.Add(step);
         }
 
         [TearDown]
@@ -35,101 +34,27 @@ namespace SushiPanic.Tests.EditMode.Domain
         private ITutorialService Tutorial => _game.Tutorial;
 
         [Test]
-        public void ANewGame_StartsByCooking()
+        public void ANewGame_HasDoneNothing()
         {
-            Assert.That(Tutorial.Current, Is.EqualTo(TutorialStep.Cook));
-            Assert.That(Tutorial.IsReady, Is.True);
-        }
-
-        [Test]
-        public void TwoDishesThatMerge_TurnCookingIntoMerging_AndShowThePair()
-        {
-            Cook();
-
-            Assert.That(Tutorial.Current, Is.EqualTo(TutorialStep.Merge));
-            Assert.That(Tutorial.TryGetMergePair(out int from, out int into), Is.True);
-            Assert.That(_game.ItemAt(from), Is.EqualTo(_game.ItemAt(into)));
-            Assert.That(_changes, Is.EqualTo(new[] { TutorialStep.Merge }));
-        }
-
-        [Test]
-        public void AMerge_LeadsToServing_WhichIsReadyOnceTheOrderCanBeServed()
-        {
-            Cook();
-            Merge();
-
-            Assert.That(Tutorial.Current, Is.EqualTo(TutorialStep.Serve));
-            Assert.That(Tutorial.IsReady, Is.False, "nobody has ordered yet");
-
-            BringTheFirstCustomer();
-
-            Assert.That(Tutorial.TryGetServableTable(out int table), Is.True, "the scripted first order is the first merge");
-            Assert.That(table, Is.Zero);
-        }
-
-        [Test]
-        public void ServingLeadsToUpgrading_ReadyOnlyWithTheCoinsForOne()
-        {
-            Cook();
-            Merge();
-            BringTheFirstCustomer();
-            _game.Orders.Serve(0);
-
-            Assert.That(Tutorial.Current, Is.EqualTo(TutorialStep.Upgrade));
-
-            // The order and the new-dish bonus have paid something: spend it, to see the hint wait for coins.
-            _game.Wallet.TrySpend(_game.Wallet.Coins);
-            Assert.That(Tutorial.IsReady, Is.False);
-
-            _game.Wallet.Add(100);
-            Assert.That(Tutorial.IsReady, Is.True);
-        }
-
-        [Test]
-        public void UpgradingLeadsToDecorating_AndADecorationFinishesTheTutorial()
-        {
-            Cook();
-            Merge();
-            BringTheFirstCustomer();
-            _game.Orders.Serve(0);
-            _game.Wallet.Add(1000);
-            _game.Stations.Upgrade(SushiStation, UpgradeKind.Capacity);
-
-            Assert.That(Tutorial.Current, Is.EqualTo(TutorialStep.Decorate));
-            Assert.That(Tutorial.IsReady, Is.True);
-
-            _game.Floor.Buy(SpecCatalogue.Bamboo);
-            _game.Floor.Place(new FurniturePlacement(SpecCatalogue.Bamboo, new FloorCell(0, 18), 0), out _);
-
-            Assert.That(Tutorial.Current, Is.EqualTo(TutorialStep.Done));
-            Assert.That(Tutorial.IsReady, Is.False);
-        }
-
-        [Test]
-        public void ABeatDoneEarly_IsNeverAskedFor()
-        {
-            _game.Wallet.Add(1000);
-            _game.Stations.Upgrade(SushiStation, UpgradeKind.Capacity);
-            Cook();
-            Merge();
-            BringTheFirstCustomer();
-            _game.Orders.Serve(0);
-
-            Assert.That(Tutorial.Current, Is.EqualTo(TutorialStep.Decorate));
+            Assert.That(Tutorial.IsChapterDone("cook"), Is.False);
+            Assert.That(Tutorial.IsRevealed("shop"), Is.False);
         }
 
         [Test]
         public void Progress_SurvivesASave()
         {
-            Cook();
-            Merge();
+            Tutorial.MarkChapterDone("cook");
+            Tutorial.Reveal("shop");
             SaveData save = _game.Saves.Capture();
 
             ServiceLocator.Clear();
             var reopened = new DomainHarness();
             reopened.Saves.Restore(save);
 
-            Assert.That(reopened.Tutorial.Current, Is.EqualTo(TutorialStep.Serve));
+            Assert.That(reopened.Tutorial.IsChapterDone("cook"), Is.True);
+            Assert.That(reopened.Tutorial.IsChapterDone("merge"), Is.False);
+            Assert.That(reopened.Tutorial.IsRevealed("shop"), Is.True);
+            Assert.That(reopened.Tutorial.IsRevealed("edit"), Is.False);
         }
 
         [Test]
@@ -142,14 +67,22 @@ namespace SushiPanic.Tests.EditMode.Domain
             var reopened = new DomainHarness();
             reopened.Saves.Restore(save);
 
-            Assert.That(reopened.Tutorial.Current, Is.EqualTo(TutorialStep.Done));
+            Assert.That(reopened.Tutorial.IsChapterDone("cook"), Is.True);
+            Assert.That(reopened.Tutorial.IsRevealed("shop"), Is.True);
+
+            // And it stays that way through the next save, which is a current one.
+            SaveData next = reopened.Saves.Capture();
+            ServiceLocator.Clear();
+            var again = new DomainHarness();
+            again.Saves.Restore(next);
+            Assert.That(again.Tutorial.IsChapterDone("decorate"), Is.True);
         }
 
         [Test]
-        public void ADamagedProgress_IsRefused()
+        public void AMissingProgress_IsRefused()
         {
             SaveData save = _game.Saves.Capture();
-            save.TutorialDone = 99;
+            save.Tutorial = null;
 
             ServiceLocator.Clear();
             var reopened = new DomainHarness();
@@ -158,15 +91,99 @@ namespace SushiPanic.Tests.EditMode.Domain
         }
 
         [Test]
+        public void AnEmptyChapterName_IsRefused()
+        {
+            SaveData save = _game.Saves.Capture();
+            save.Tutorial.Chapters = new[] { "cook", "" };
+
+            ServiceLocator.Clear();
+            var reopened = new DomainHarness();
+
+            Assert.That(() => reopened.Saves.Restore(save), Throws.TypeOf<SaveDataException>().With.Message.Contains("chapter"));
+        }
+
+        [Test]
+        public void AnEmptyId_CantBeMarked()
+        {
+            Assert.That(() => Tutorial.MarkChapterDone(""), Throws.ArgumentException);
+            Assert.That(() => Tutorial.Reveal(null), Throws.ArgumentException);
+        }
+
+        [Test]
+        public void TwoDishesThatMerge_AreFound()
+        {
+            Assert.That(Tutorial.TryGetMergePair(out _, out _), Is.False);
+
+            Cook();
+
+            Assert.That(Tutorial.TryGetMergePair(out int from, out int into), Is.True);
+            Assert.That(_game.ItemAt(from), Is.EqualTo(_game.ItemAt(into)));
+            Assert.That(_game.Board.Drop(from, DropTarget.OnCell(into)), Is.EqualTo(DropOutcome.Merged));
+            Assert.That(Tutorial.TryGetMergePair(out _, out _), Is.False, "the board changed, so the pair is looked for again");
+        }
+
+        [Test]
+        public void TheFirstOrder_IsServableOnceItsDishIsCooked()
+        {
+            Cook();
+            Merge();
+            Assert.That(Tutorial.TryGetServableTable(out _), Is.False, "nobody has ordered yet");
+
+            BringTheFirstCustomer();
+
+            Assert.That(Tutorial.TryGetServableTable(out int table), Is.True, "the scripted first order is the first merge");
+            Assert.That(table, Is.Zero);
+        }
+
+        [Test]
+        public void AnUpgrade_IsOfferedOnlyWithTheCoinsForTheCheapest()
+        {
+            _game.Wallet.TrySpend(_game.Wallet.Coins);
+            _game.Wallet.Add(CapacityLevel2Cost - 1);
+            Assert.That(Tutorial.TryGetAffordableUpgrade(SushiStation, out _), Is.False);
+
+            _game.Wallet.Add(1);
+
+            Assert.That(Tutorial.TryGetAffordableUpgrade(SushiStation, out UpgradeKind kind), Is.True);
+            Assert.That(kind, Is.EqualTo(UpgradeKind.Capacity));
+        }
+
+        [Test]
+        public void ALockedStation_OffersNoUpgrade()
+        {
+            _game.Wallet.Add(10000);
+
+            Assert.That(_game.Stations.IsUnlocked(SpecCatalogue.NoodleStation), Is.False);
+            Assert.That(Tutorial.TryGetAffordableUpgrade(SpecCatalogue.NoodleStation, out _), Is.False);
+        }
+
+        [Test]
+        public void ADecoration_IsTheCheapestOne_NeverATable()
+        {
+            _game.Wallet.TrySpend(_game.Wallet.Coins);
+            _game.Wallet.Add(BambooPrice - 1);
+            Assert.That(Tutorial.TryGetAffordableDecoration(out _), Is.False);
+
+            _game.Wallet.Add(SpecCatalogue.TablePrice);
+
+            Assert.That(Tutorial.TryGetAffordableDecoration(out int furniture), Is.True);
+            Assert.That(furniture, Is.EqualTo(SpecCatalogue.Bamboo));
+        }
+
+        [Test]
         public void AskingEveryFrame_AllocatesNothing()
         {
             Cook();
+            Tutorial.MarkChapterDone("cook");
 
             NoAllocation.Assert(() =>
             {
-                _ = Tutorial.Current;
-                _ = Tutorial.IsReady;
+                Tutorial.IsChapterDone("cook");
+                Tutorial.IsRevealed("shop");
                 Tutorial.TryGetMergePair(out _, out _);
+                Tutorial.TryGetServableTable(out _);
+                Tutorial.TryGetAffordableUpgrade(SushiStation, out _);
+                Tutorial.TryGetAffordableDecoration(out _);
             });
         }
 

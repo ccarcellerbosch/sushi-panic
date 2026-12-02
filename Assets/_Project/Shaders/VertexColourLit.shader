@@ -72,6 +72,9 @@ Shader "SushiPanic/Vertex Colour Lit"
                 half diffuse = saturate((dot(normal, light.direction) + _Wrap) / (1.0h + _Wrap));
                 half3 lighting = light.color * (diffuse * light.shadowAttenuation) + SampleSH(normal);
                 half3 colour = MixFog(input.color.rgb * lighting, input.fogFactor);
+
+                // A degenerate transform must never output NaN: bloom would smear it into a black square.
+                colour = any(isnan(colour)) ? half3(0.0h, 0.0h, 0.0h) : colour;
                 return half4(colour, 1.0h);
             }
             ENDHLSL

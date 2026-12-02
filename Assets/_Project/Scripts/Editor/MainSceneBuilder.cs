@@ -12,8 +12,8 @@ using SushiPanic.Game.Furniture;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Rules;
 using SushiPanic.Game.Save;
-using SushiPanic.Game.Tutorial;
 using SushiPanic.Game.UI;
+using TutorialKit;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -81,16 +81,17 @@ namespace SushiPanic.Editor
 
             // Later siblings draw on top: the panels cover the HUD and the toasts.
             RectTransform ui = UiBuilder.CreateCanvas();
-            HudBuilder.BuildCoinCounter(ui, feel);
+            CoinCounterView coinCounter = HudBuilder.BuildCoinCounter(ui, feel);
             FurnitureUiBuilder.HudButtons hudButtons = FurnitureUiBuilder.BuildHudButtons(ui);
             EditModeView editMode = FurnitureUiBuilder.BuildEditBar(ui, hudButtons);
             UiBuilder.BuildUndoToast(ui);
             MessageToastView toast = UiBuilder.BuildMessageToast(ui);
-            UiBuilder.BuildNewDishBanner(ui, dishes, feel, vfx, camera);
-            TutorialView tutorial = TutorialUiBuilder.Build(ui);
+            NewDishBannerView banner = UiBuilder.BuildNewDishBanner(ui, dishes, feel, vfx, camera);
+            CoinFlightView coinFlight = HudBuilder.BuildCoinFlight(ui, coinCounter, banner, feel);
             StationPanelView stationPanel = StationPanelBuilder.Build(ui, dishes, feel);
-            FurnitureUiBuilder.BuildShopPanel(ui, hudButtons, rules, furniture, editMode, feel);
+            ShopPanelView shopPanel = FurnitureUiBuilder.BuildShopPanel(ui, hudButtons, rules, furniture, editMode, feel);
             GatePromptView gatePrompt = UiBuilder.BuildGatePrompt(ui, dishes, feel);
+            TutorialOverlay tutorialOverlay = TutorialUiBuilder.BuildOverlay(ui);
 
             Transform[] stations = GameplayBuilder.CreateStations(rules, board, palette, feel, camera, stationPanel, dishes, vfx);
 
@@ -100,9 +101,10 @@ namespace SushiPanic.Editor
                 coats[CatMeshBuilder.WhiteCoat]);
             FurnitureLayoutView furnitureLayout = FurnitureBuilder.CreateLayoutView(floor, furniture, feel, editMode, vfx);
             FurnitureUiBuilder.WireEditMode(editMode, furnitureLayout, floor, dining, furniture, toast, camera);
-            TutorialUiBuilder.Wire(tutorial, camera, board, dining, stations[0], stations[0].Find("Panel Sign"),
-                (RectTransform)hudButtons.Shop.transform);
+            TutorialUiBuilder.CreateTutorial(tutorialOverlay, camera, board, dining, stations, stationPanel, shopPanel, hudButtons,
+                editMode, gatePrompt, coinFlight);
             FeedbackDirector feedback = CreateFeedback(vfx, feel);
+            HudBuilder.WireCoinFlight(coinFlight, camera, dining, sellBin.transform, feedback);
             GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dining, feedback, vfx, dishes, feel, camera, palette);
             new GameObject("Rules Ticker").AddComponent<RulesTicker>();
             var autosave = new GameObject("Autosave").AddComponent<AutosaveDriver>();

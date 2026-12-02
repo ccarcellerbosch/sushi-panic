@@ -13,9 +13,10 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 |---|---|---|
 | Rules | `SushiPanic.Domain` (`noEngineReferences`) | `Scripts/Domain/`: `Core/` (`IRandom`, `IClock`, `Pcg32Random`), `Services/` (registry), `Catalogue/`, `Economy/`, `Board/`, `Gates/`, `Stations/`, `Floor/` (furniture, placement rules, shop, grid and A*), `Orders/`, `Save/` (save data and its checks) |
 | Feel | `SushiPanic.Feel` | `Scripts/Feel/`: `Spring`, `Tween` and `Ease`, `Shake`, `Arc`, `Damp`, `SquashStretch`, `Pool<T>`, and the `*Tuning` structs that config assets use |
-| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Stations/`, `Dining/`, `Furniture/`, `Dishes/`, `Feedback/`, `UI/`, `Save/` (file and autosave), `Platform/`, `Debugging/` |
+| Game | `SushiPanic.Game` | `Scripts/Game/`: `Rules/`, `Interaction/`, `CameraControl/`, `Board/`, `Stations/`, `Dining/`, `Furniture/`, `Dishes/`, `Feedback/`, `UI/`, `Save/` (file and autosave), `Platform/`, `Debugging/`, `Tutorial/` |
 | Tools | `SushiPanic.Editor` | `Scripts/Editor/` |
 | Tests | `SushiPanic.Tests.EditMode` | `Tests/EditMode/` |
+| Tutorial package | `TutorialKit`, with tests in `TutorialKit.Tests` | `Packages/com.criscarceller.tutorial-kit/` (embedded; listed in `testables`) |
 
 - The project is small, so it has one assembly per layer, and features are folders inside them.
 - Namespaces follow the folders. Keep the dependencies between feature folders one way: `Board` uses `UI` (the gate prompt) and `Dining` (where served dishes fly), and all of them use `Dishes`. A feature gets its own assembly only if it grows big enough, as the general skill describes.
@@ -79,9 +80,13 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 - **The juice toggle** (debug HUD) mutes sounds, vibrations and particles, and puts `FeelConfig` in calm mode.
   - Every feel group derives from `FeelGroup`. Calm, it returns flat values: no lift, squash, overshoot, shake or hop, and straight arcs of the same duration.
   - Views keep references to the groups, so the switch reaches them all. A new decorative number needs its calm value too.
-- **`ITutorialService`** (domain) keeps the beats done as bits and says whether the current beat can be done now (`IsReady`). It caches its board searches until the board or the orders change.
-  - `TutorialView` shows the hint card and moves the paw; it sleeps once the tutorial is done.
-  - Save version 3 holds the beats; older saves skip the tutorial (`SaveData.FirstVersionWithTutorial`).
+- **The tutorial runs on the Tutorial Kit package,** which knows nothing about the game. Its README explains the steps, targets and overlay.
+  - `SushiTutorial` (`Game/Tutorial/`) writes the chapters, gives the kit its targets (`WorldTarget`, `RectTransformTarget`, `CustomTarget`), its conditions and its `TutorialTrigger`s, and keeps the progress in the save through `TutorialProgressAdapter`.
+  - `ITutorialService` (domain) saves the chapters done and the features revealed, and answers the chapters' questions: a merge pair, a servable table, the cheapest affordable upgrade or decoration. Its board searches are cached until the board or the orders change.
+  - `TutorialUiBuilder` builds the overlay as the canvas root's last child, so it covers every panel, and tags the station signs, shop and edit buttons with `TutorialRevealable` (ids in `TutorialFeatures`).
+  - The overlay's blocker is a UI graphic. `PointerInput` ignores touches that start on UI, so the blocker gates world input too.
+  - Chapter and feature ids are saved: never rename them. Save version 3 holds them; older saves skip the tutorial (`SaveData.FirstVersionWithTutorial`).
+- **Earned coins fly to the counter.** `CoinFlightView` launches pooled icons from where the coins were earned; `CoinCounterView.Hold` keeps them out of the shown balance until each `Land`s.
 
 ## Bootstrap and services
 

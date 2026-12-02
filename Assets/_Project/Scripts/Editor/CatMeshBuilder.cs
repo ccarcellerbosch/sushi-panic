@@ -43,10 +43,13 @@ namespace SushiPanic.Editor
             return meshes;
         }
 
-        /// <summary>The chef: a calico cat in a tall white hat.</summary>
-        public static Mesh BuildChef() => Save("Cat_Chef", cat =>
+        public const int CalicoCoat = 3;
+        public const int GreyCoat = 4;
+
+        /// <summary>A chef: a cat of the given coat in a tall white hat.</summary>
+        public static Mesh BuildChef(int coat) => Save($"Cat_Chef_{Coats[coat].Name}", cat =>
         {
-            Body(cat, Coats[3]);
+            Body(cat, Coats[coat]);
             cat.Add(Cylinder, new Vector3(0f, 0.63f, 0.01f), new Vector3(0.3f, 0.1f, 0.3f), HatWhite);
             cat.Add(Sphere, new Vector3(0f, 0.74f, 0.01f), new Vector3(0.38f, 0.22f, 0.36f), HatWhite);
             cat.Add(Sphere, new Vector3(-0.09f, 0.76f, 0.03f), new Vector3(0.2f, 0.18f, 0.2f), HatWhite);

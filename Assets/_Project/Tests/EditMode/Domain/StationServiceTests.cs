@@ -319,6 +319,28 @@ namespace SushiPanic.Tests.EditMode.Domain
         {
         }
 
+        [Test]
+        public void RechargeProgress_FillsOverAChargeTime_AndIsZeroWhenFullOrLocked()
+        {
+            Start();
+            Assert.That(_game.Stations.RechargeProgress(SushiStation), Is.Zero, "full: nothing charges");
+            Assert.That(_game.Stations.RechargeProgress(NoodleStation), Is.Zero, "locked");
+
+            _game.Stations.Tap(SushiStation);
+            _game.Clock.AdvanceSeconds(2);
+
+            Assert.That(_game.Stations.RechargeProgress(SushiStation), Is.EqualTo(0.5f).Within(1e-4f), "half of a 4 s charge");
+        }
+
+        [Test]
+        public void ReadingRechargeProgress_AllocatesNothing()
+        {
+            Start();
+            _game.Stations.Tap(SushiStation);
+
+            NoAllocation.Assert(() => _game.Stations.RechargeProgress(SushiStation));
+        }
+
         private static void IgnoreSpawn(int cell, Item item, BoardPoint origin)
         {
         }

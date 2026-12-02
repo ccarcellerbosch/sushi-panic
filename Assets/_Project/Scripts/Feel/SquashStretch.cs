@@ -11,7 +11,12 @@ namespace SushiPanic.Feel
         public static Vector3 Scale(float scale, float squash, float bulge)
         {
             float side = scale * (1f + squash * bulge);
-            return new Vector3(side, scale * (1f - squash), side);
+
+            // A hard squash flattens to a sliver, never to nothing: a zero scale breaks the object's lighting.
+            return new Vector3(side, scale * Mathf.Max(1f - squash, MinHeight), side);
         }
+
+        /// <summary>The flattest a squash gets, as a share of the height.</summary>
+        public const float MinHeight = 0.05f;
     }
 }

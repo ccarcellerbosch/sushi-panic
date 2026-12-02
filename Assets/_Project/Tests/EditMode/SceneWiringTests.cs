@@ -18,6 +18,10 @@ namespace SushiPanic.Tests.EditMode
         private const string ItemPrefabPath = "Assets/_Project/Prefabs/ItemView.prefab";
         private const string FurnitureCataloguePath = "Assets/_Project/Settings/FurnitureCatalogue.asset";
         private const string ProjectNamespace = "SushiPanic.";
+        private const string TutorialKitNamespace = "TutorialKit.";
+
+        // Fields a Unity base class declares, such as a Graphic's optional material.
+        private const string EngineFieldPrefix = "m_";
 
         private Scene _scene;
 
@@ -67,12 +71,12 @@ namespace SushiPanic.Tests.EditMode
             Assert.That(missing, Is.Empty);
         }
 
-        // Only the project's own components: engine components have optional references by design.
+        // Only the project's own components and the Tutorial Kit's: engine components have optional references by design.
         private static void CollectUnassigned(GameObject root, ICollection<string> missing)
         {
             foreach (MonoBehaviour component in root.GetComponentsInChildren<MonoBehaviour>(includeInactive: true))
             {
-                if (component == null || !component.GetType().FullName.StartsWith(ProjectNamespace))
+                if (component == null || !IsChecked(component))
                 {
                     continue;
                 }
@@ -82,12 +86,18 @@ namespace SushiPanic.Tests.EditMode
                 {
                     if (property.propertyType == SerializedPropertyType.ObjectReference &&
                         property.objectReferenceValue == null &&
-                        property.name != "m_Script")
+                        !property.name.StartsWith(EngineFieldPrefix))
                     {
                         missing.Add($"{component.gameObject.name}/{component.GetType().Name}.{property.propertyPath}");
                     }
                 }
             }
+        }
+
+        private static bool IsChecked(MonoBehaviour component)
+        {
+            string type = component.GetType().FullName;
+            return type.StartsWith(ProjectNamespace) || type.StartsWith(TutorialKitNamespace);
         }
     }
 }
