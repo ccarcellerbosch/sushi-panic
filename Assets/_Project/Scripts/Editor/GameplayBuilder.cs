@@ -30,8 +30,10 @@ namespace SushiPanic.Editor
         private const float BadgeScale = 1.25f;
         private const float BadgeFontSize = 2.2f;
         private const float BadgeIconScale = 0.42f;
+        private const float RingSize = 0.3f;
         private const float CounterTop = 0.8f;
         private const float ChefScale = 1.15f;
+        private static readonly int[] ChefCoats = { CatMeshBuilder.CalicoCoat, CatMeshBuilder.GreyCoat };
 
         // The chef stands on a step behind the counter, so the player sees it above the top, as in the mockup.
         private static readonly Vector3 ChefPosition = new Vector3(0.05f, 0.42f, 0.48f);
@@ -90,6 +92,9 @@ namespace SushiPanic.Editor
                 float x = board.ToWorld(station.Output).x;
                 Transform body = CreateStationBody(ToTitle(station.Id) + " Station", root, new Vector3(x, 0f, StationRowZ),
                     bodies[index % bodies.Length], palette);
+                // Every counter has its chef, who works while the station charges, so it stays out of the bake.
+                Transform chef = CatPrefabBuilder.BuildChef(body, ChefPosition, ChefScale,
+                    CatMeshBuilder.BuildChef(ChefCoats[index % ChefCoats.Length]), palette.VertexColour);
                 if (index == 0)
                 {
                     DressSushiCounter(body, palette);
@@ -105,6 +110,7 @@ namespace SushiPanic.Editor
                 SerializedFields.Set(view, "_charges", badge.Count);
                 SerializedFields.Set(view, "_chargeBar", badge.Bar);
                 SerializedFields.Set(view, "_chargeFill", badge.Fill);
+                SerializedFields.Set(view, "_progressRing", badge.Ring);
                 SerializedFields.Set(view, "_panel", panel);
                 SerializedFields.Set(view, "_feel", feel);
                 SerializedFields.Set(view, "_camera", camera);
@@ -115,7 +121,8 @@ namespace SushiPanic.Editor
                 WithoutShadows(sign);
 
                 // Counter, props and chef in one mesh; the badge and the sign stay apart, since views drive them.
-                MeshBaker.Bake(body, $"Station_{station.Id}", palette, badge.Root, sign);
+                SerializedFields.Set(view, "_chef", chef);
+                MeshBaker.Bake(body, $"Station_{station.Id}", palette, badge.Root, sign, chef);
                 stations[index] = body;
             }
 
@@ -225,10 +232,9 @@ namespace SushiPanic.Editor
             return station;
         }
 
-        // The chef cat stands behind, a cutting board with a block of salmon lies on top.
+        // A cutting board with a block of salmon on top.
         private static void DressSushiCounter(Transform counter, GreyboxPalette palette)
         {
-            CatPrefabBuilder.BuildChef(counter, ChefPosition, ChefScale, CatMeshBuilder.BuildChef(), palette.VertexColour);
             Box("Cutting Board", counter, new Vector3(-0.1f, CounterTop + 0.015f, -0.05f), new Vector3(0.5f, 0.03f, 0.3f), palette.LightWood);
             Box("Salmon", counter, new Vector3(-0.12f, CounterTop + 0.06f, -0.05f), new Vector3(0.26f, 0.06f, 0.12f), palette.Salmon);
             Cylinder("Soy Bottle", counter, new Vector3(0.32f, CounterTop + 0.1f, 0.18f), 0.08f, 0.2f, palette.DarkWood);
@@ -249,15 +255,17 @@ namespace SushiPanic.Editor
 
         private readonly struct Badge
         {
-            public Badge(Transform root, TMP_Text count, GameObject bar, Transform fill)
+            public Badge(Transform root, TMP_Text count, GameObject bar, Transform fill, Renderer ring)
             {
                 Root = root;
+                Ring = ring;
                 Count = count;
                 Bar = bar;
                 Fill = fill;
             }
 
             public Transform Root { get; }
+            public Renderer Ring { get; }
             public TMP_Text Count { get; }
             public GameObject Bar { get; }
             public Transform Fill { get; }
@@ -306,7 +314,11 @@ namespace SushiPanic.Editor
             count.textWrappingMode = TextWrappingModes.NoWrap;
             count.color = BadgeTextColor;
             count.text = "-";
-            return new Badge(badge, count, bar.gameObject, fill);
+            // Round the dish: the next charge filling up.
+            GameObject ring = Create(PrimitiveType.Quad, "Progress Ring", badge, new Vector3(-0.16f, 0f, -0.07f),
+                Vector3.one * RingSize, palette.RingFill, keepCollider: false);
+            ring.SetActive(false);
+            return new Badge(badge, count, bar.gameObject, fill, ring.GetComponent<Renderer>());
         }
 
         private static string ToTitle(string id) => id.Length == 0 ? id : char.ToUpperInvariant(id[0]) + id.Substring(1);

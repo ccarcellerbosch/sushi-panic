@@ -39,6 +39,12 @@ namespace SushiPanic.Domain.Stations
 
         int Capacity(int station);
 
+        /// <summary>
+        /// How far the next charge has come, from 0 to 1, for the station's progress ring. 0 when the station is
+        /// full or locked, since nothing is charging.
+        /// </summary>
+        float RechargeProgress(int station);
+
         int UpgradeLevel(int station, UpgradeKind kind);
 
         /// <summary>Uses a charge to spawn an item into the empty cell closest to the station, plus a possible bonus item.</summary>

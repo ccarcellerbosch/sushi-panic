@@ -59,6 +59,8 @@ namespace SushiPanic.Game.UI
 
         private int _station = NoStation;
 
+        public bool IsOpen => _panel.activeSelf;
+
         public void Open(int station)
         {
             _station = station;

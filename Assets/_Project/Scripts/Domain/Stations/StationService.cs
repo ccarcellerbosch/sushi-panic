@@ -73,6 +73,19 @@ namespace SushiPanic.Domain.Stations
 
         public int Capacity(int station) => CapacityOf(State(station));
 
+        public float RechargeProgress(int station)
+        {
+            StationState state = State(station);
+            if (!state.Unlocked || state.Charges >= CapacityOf(state))
+            {
+                return 0f;
+            }
+
+            long period = _catalogue.Upgrades.ChargeTime(state.Level(UpgradeKind.Speed)).Ticks;
+            long elapsed = (_clock.UtcNow - state.RechargeStartUtc).Ticks;
+            return elapsed <= 0 ? 0f : Math.Min(1f, (float)elapsed / period);
+        }
+
         public int UpgradeLevel(int station, UpgradeKind kind) => State(station).Level(kind);
 
         public TapOutcome Tap(int station)

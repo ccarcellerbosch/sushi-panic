@@ -1,30 +1,34 @@
-using System;
 using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
+using SushiPanic.Domain.Catalogue;
 
 namespace SushiPanic.Domain.Tutorial
 {
     /// <summary>
-    /// The short tutorial (spec §2, §8): which beat comes next, and whether pointing it out makes sense right now. A
-    /// beat counts as done as soon as the player does it, in any order, so nobody is told to do what they did already.
+    /// The tutorial's side of the rules (spec §8): it saves which chapters are done and which features are revealed,
+    /// and answers what the tutorial asks about the game, such as which dishes merge or which upgrade is affordable.
+    /// The chapters themselves, and when they run, belong to the game layer.
     /// </summary>
     public interface ITutorialService : IService, ISaveParticipant
     {
-        event Action<TutorialStep> OnStepChanged;
+        bool IsChapterDone(string chapter);
 
-        /// <summary>The first beat not done yet; <see cref="TutorialStep.Done"/> once all are.</summary>
-        TutorialStep Current { get; }
+        void MarkChapterDone(string chapter);
 
-        /// <summary>
-        /// Whether the current beat can be done now: a pair to merge, an order ready, coins for an upgrade or a
-        /// decoration. Cheap enough to ask every frame.
-        /// </summary>
-        bool IsReady { get; }
+        bool IsRevealed(string feature);
 
-        /// <summary>Two board cells whose dishes merge, the first dropped on the second.</summary>
+        void Reveal(string feature);
+
+        /// <summary>Two board cells whose dishes merge, the first dropped on the second. Cheap enough to ask every frame.</summary>
         bool TryGetMergePair(out int from, out int into);
 
-        /// <summary>A table whose order the board can serve now.</summary>
+        /// <summary>A table whose order the board can serve now. Cheap enough to ask every frame.</summary>
         bool TryGetServableTable(out int table);
+
+        /// <summary>The station's cheapest upgrade, when the wallet can pay for it.</summary>
+        bool TryGetAffordableUpgrade(int station, out UpgradeKind kind);
+
+        /// <summary>The cheapest decoration still for sale (tables don't count), when the wallet can pay for it.</summary>
+        bool TryGetAffordableDecoration(out int furniture);
     }
 }

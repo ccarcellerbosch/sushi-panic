@@ -61,6 +61,7 @@ Tap a station → item lands on the board → drag and merge up the chain → se
 - **Board full:** the tap is rejected, no charge is used, and "board full" feedback plays.
 - Charges recharge over time, including while the app is closed (UTC timestamps, clamped to capacity).
 - Sushi is unlocked from the start; Noodle unlocks for **150 coins**.
+- **Chef at work.** Each station has a chef cat who works while the station recharges and rests once it is full. A ring beside the charges fills once per charge.
 - **Station panel.** Tapping the "+" sign on a station's roof opens it; tapping a locked station opens it too.
   - It unlocks the station, buys its four upgrades and the chain's next ingredient, and shows the chain's menu.
   - Discovered dishes show in colour, the rest as "?", and levels 9–15 as silhouettes (§6).
@@ -158,13 +159,18 @@ Coins are the only currency. Pacing targets for a first session, checked in play
 | Time | Beat |
 |---|---|
 | 0:00–0:45 | Tutorial: tap, merge, serve the first order |
-
-The tutorial points out five beats, in order: cook, merge, serve, upgrade, decorate. A paw points where to act and a card says what to do, only while the beat can be done (a pair on the board, an order ready, enough coins). A beat the player has already done is never asked for. Saves from before the tutorial skip it.
 | ~1:30 | First gate: buy Nori |
 | ~3:00 | Unlock the Noodle Station |
 | ~4:00 | First upgrade |
 | ~6:00 | First decoration placed |
 | ~12–15:00 | Level 6–7 reached, second gate |
+
+**Tutorial.** Mochi, the chef, teaches five chapters in order: cook, merge, serve, upgrade, decorate.
+- Each step says what to do in a dialogue box, and a paw points at what to touch. The rest of the screen dims and ignores touches until the step is done.
+- The upgrade chapter starts once the player can pay for the Sushi Station's cheapest upgrade, and has them buy it. The decorate chapter does the same with the cheapest decoration, then has them place it.
+- The station signs, the shop and the edit button stay hidden until their chapter reveals them.
+- Finished chapters are saved; one interrupted by closing the app starts again. Saves from before the tutorial skip it.
+- A step whose target can't be shown lets every touch through, so the player is never stuck.
 
 *Stretch:* an editor "economy bot" that simulates sessions to check these targets automatically.
 
@@ -265,7 +271,7 @@ All values live in a `FeelConfig` ScriptableObject. Feedback reacts to domain ev
 | Gate locked | Lock icon pops, items shake "no" | — | Lock click | Warning |
 | Gate bought | Ingredient card flips, merge completes | Burst | Fanfare | Success |
 | Serve | Item arcs to the cat; cat does a happy hop | Hearts | Chime | Light |
-| Pay | Coins burst and fly to the HUD one by one; counter rolls up with a punch | Coin trail | Coin ticks | Light ticks |
+| Pay | Coins burst where they were earned (table, sell bin, new-dish banner) and fly to the HUD one by one; the counter counts each in with a punch | Coin trail | Coin ticks | Light ticks |
 | Upgrade | Station glows and bounces; stat number bumps | Level-up rings | Power-up | Medium |
 | Not enough coins | Button shakes, counter flashes red | — | Buzz | Warning |
 | Place furniture | Drops in with a squash | Dust puff | Thump | Light |
@@ -289,6 +295,7 @@ All values live in a `FeelConfig` ScriptableObject. Feedback reacts to domain ev
 | `SushiPanic.Game` | ScriptableObject definitions, bootstrap, views, input, UI, feedback, save, audio, haptics. | Domain, Feel |
 | `SushiPanic.Editor` | Procedural mesh kit, data validation, debug tools. | Game |
 | `SushiPanic.Tests` | EditMode tests. | Domain, Game |
+| `TutorialKit` | Embedded package (`Packages/com.criscarceller.tutorial-kit`): chapters of steps, a runner and a uGUI overlay. Knows nothing about the game, so other games can use it. | uGUI, TextMeshPro |
 
 **Principles**
 - The domain is deterministic: `IRandom` and `IClock` are injected, and tests use fakes.
@@ -395,3 +402,9 @@ Decided on 2026-12-02, during M8:
 
 12. The M8 mockup replaces the night yatai as the primary art reference. There are no floating embers, since the mockup has none.
 13. Dishes and cats are single low-poly meshes with their colours in the vertex colours, drawn with one shared shader; static decoration is baked into a few meshes the same way. Board dishes carry a baked contact shadow instead of casting real ones, which halves their draw calls.
+
+Decided on 2026-12-02, after playing M9 on device:
+
+14. The tutorial is a separate package with its own step types (dialogue, pointer, wait, reveal, delay, action), so other games can use it and new steps can be added.
+15. While a step waits for an action, only its target takes touches, and features the tutorial hasn't reached yet stay hidden.
+16. Earned coins fly to the HUD counter, which counts them in as they land.

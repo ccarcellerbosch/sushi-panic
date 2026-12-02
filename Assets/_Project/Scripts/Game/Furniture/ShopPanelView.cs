@@ -25,6 +25,8 @@ namespace SushiPanic.Game.Furniture
 
         private readonly LazyService<IFloorService> _floor = new LazyService<IFloorService>();
 
+        public bool IsOpen => _panel.activeSelf;
+
         private void Awake()
         {
             IFloorService floor = _floor.Value;

@@ -31,6 +31,30 @@ namespace SushiPanic.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        public static void Set(Object target, string field, string value)
+        {
+            var serialized = new SerializedObject(target);
+            Property(serialized, field).stringValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Reads a reference another builder set, such as a row's button, without a getter on the runtime class.</summary>
+        public static T Get<T>(Object target, string field) where T : Object =>
+            Property(new SerializedObject(target), field).objectReferenceValue as T
+            ?? throw new InvalidOperationException($"{target.name}.{field} holds no {typeof(T).Name}.");
+
+        public static Object[] GetAll(Object target, string field)
+        {
+            SerializedProperty property = Property(new SerializedObject(target), field);
+            var values = new Object[property.arraySize];
+            for (int i = 0; i < values.Length; i++)
+            {
+                values[i] = property.GetArrayElementAtIndex(i).objectReferenceValue;
+            }
+
+            return values;
+        }
+
         public static void Set(Object target, string field, Object[] values)
         {
             var serialized = new SerializedObject(target);

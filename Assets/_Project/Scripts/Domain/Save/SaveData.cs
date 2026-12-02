@@ -15,7 +15,7 @@ namespace SushiPanic.Domain.Save
         /// <summary>Version 2 added <see cref="Furniture"/>; a version 1 save loads with the starting furniture.</summary>
         public const int FirstVersionWithFurniture = 2;
 
-        /// <summary>Version 3 added <see cref="TutorialDone"/>; an older save has finished the tutorial.</summary>
+        /// <summary>Version 3 added <see cref="Tutorial"/>; an older save has finished the tutorial.</summary>
         public const int FirstVersionWithTutorial = 3;
 
         public int Version = CurrentVersion;
@@ -37,7 +37,6 @@ namespace SushiPanic.Domain.Save
         /// <summary>Not in a version 1 save; whatever a reader fills in there is ignored.</summary>
         public FurnitureSave Furniture;
 
-        /// <summary>The tutorial's beats done, one bit per step.</summary>
-        public int TutorialDone;
+        public TutorialSave Tutorial = new TutorialSave();
     }
 }

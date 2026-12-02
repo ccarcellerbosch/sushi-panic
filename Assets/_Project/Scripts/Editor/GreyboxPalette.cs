@@ -74,6 +74,9 @@ namespace SushiPanic.Editor
         /// <summary>Baked glowing parts: unlit, their HDR colours in the vertex colours, so they bloom.</summary>
         public readonly Material VertexGlow = VertexColoured("VertexGlow");
 
+        /// <summary>The stations' progress rings; each sets its own fill.</summary>
+        public readonly Material RingFill = Load("RingFill", "SushiPanic/Ring Fill");
+
         /// <summary>Unlit, coloured by the backdrop mesh's vertices.</summary>
         public readonly Material Backdrop = VertexColoured("NightBackdrop");
 

@@ -1,5 +1,13 @@
 {
   "dependencies": {
+    "com.criscarceller.tutorial-kit": {
+      "version": "file:com.criscarceller.tutorial-kit",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.ugui": "2.0.0"
+      }
+    },
     "com.unity.burst": {
       "version": "1.8.25",
       "depth": 2,

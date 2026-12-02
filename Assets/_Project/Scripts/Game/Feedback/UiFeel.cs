@@ -5,8 +5,8 @@ using UnityEngine;
 namespace SushiPanic.Game.Feedback
 {
     /// <summary>
-    /// How UI answers (spec §12): a refused button shakes and the coin counter flashes, the counter rolls up with a
-    /// punch, and the "New dish!" banner pops in.
+    /// How UI answers (spec §12): a refused button shakes and the coin counter flashes, earned coins fly to the
+    /// counter, which rolls up with a punch, and the "New dish!" banner pops in.
     /// </summary>
     [Serializable]
     public sealed class UiFeel : FeelGroup
@@ -24,6 +24,18 @@ namespace SushiPanic.Game.Feedback
         [SerializeField, Min(0.05f)] private float _notEnoughCoinsSeconds = 0.6f;
         [SerializeField] private Color _notEnoughCoinsColor = new Color32(214, 52, 40, 255);
 
+        [Header("Coins flying to the counter")]
+        [Tooltip("How long they burst out where they were earned.")]
+        [SerializeField, Min(0.01f)] private float _coinPopSeconds = 0.2f;
+        [SerializeField, Min(0.05f)] private float _coinFlightSeconds = 0.55f;
+        [Tooltip("Between one coin leaving and the next.")]
+        [SerializeField, Min(0f)] private float _coinStaggerSeconds = 0.05f;
+        [Tooltip("How far they burst out, as a share of the screen height.")]
+        [SerializeField, Range(0f, 0.2f)] private float _coinBurstShare = 0.04f;
+        [Tooltip("How far the path bows sideways, as a share of the screen height.")]
+        [SerializeField, Range(0f, 0.5f)] private float _coinBowShare = 0.12f;
+        [SerializeField] private EaseKind _coinFlightEase = EaseKind.InCubic;
+
         [Header("New dish banner")]
         [SerializeField, Min(0.1f)] private float _bannerSeconds = 2.2f;
         [SerializeField, Range(0.1f, 1f)] private float _bannerPopStartScale = 0.5f;
@@ -38,5 +50,13 @@ namespace SushiPanic.Game.Feedback
         public float CoinRollSharpness => IsCalm ? Instant : _coinRollSharpness;
         public float CoinPunchImpulse => IsCalm ? 0f : _coinPunchImpulse;
         public SpringTuning CoinPunch => _coinPunch;
+
+        /// <summary>Zero when calm: the coins skip the flight and the counter shows the balance at once.</summary>
+        public float CoinFlightSeconds => IsCalm ? 0f : _coinFlightSeconds;
+        public float CoinPopSeconds => _coinPopSeconds;
+        public float CoinStaggerSeconds => _coinStaggerSeconds;
+        public float CoinBurstShare => _coinBurstShare;
+        public float CoinBowShare => _coinBowShare;
+        public EaseKind CoinFlightEase => _coinFlightEase;
     }
 }

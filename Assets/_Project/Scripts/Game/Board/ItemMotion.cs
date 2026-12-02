@@ -29,6 +29,9 @@ namespace SushiPanic.Game.Board
         private Tween _arcTimer;
         private ArcEnding _arcEnding;
 
+        private const float MinShrink = 0.01f;
+
+
         private Spring _scale = new Spring(1f);
         private float _scaleTarget = 1f;
         private SpringTuning _scaleTuning;
@@ -71,7 +74,11 @@ namespace SushiPanic.Game.Board
             Mathf.Abs(_tiltX) < SettledTiltDegrees &&
             Mathf.Abs(_tiltZ) < SettledTiltDegrees;
 
-        private float ArcShrink => _mode == Mode.Arcing && _arcEnding == ArcEnding.Shrink ? 1f - _arcTimer.Eased(_arc.Ease) : 1f;
+        // Never quite zero: a zero scale makes the object's inverse matrix infinite, its normals NaN, and bloom
+        // spreads a NaN pixel into a black square for a few frames.
+        private float ArcShrink => _mode == Mode.Arcing && _arcEnding == ArcEnding.Shrink
+            ? Mathf.Max(MinShrink, 1f - _arcTimer.Eased(_arc.Ease))
+            : 1f;
 
         /// <summary>Jumps to a position at rest, at full size, with every effect stopped.</summary>
         public void Snap(Vector3 position)

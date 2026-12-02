@@ -38,7 +38,6 @@ namespace SushiPanic.Game.Feedback
 
         private IHaptics _haptics;
         private MergeCombo _combo;
-        private int _coins;
         private bool _isJuiceOn = true;
 
         public bool IsJuiceOn
@@ -65,6 +64,9 @@ namespace SushiPanic.Game.Feedback
 
         public void OnGateLocked() => Play(SoundCue.LockClick, HapticCue.Warning);
 
+        /// <summary>A flying coin reached the counter: earning ticks; spending is already heard on what was bought.</summary>
+        public void OnCoinLanded() => Play(SoundCue.CoinTick, HapticCue.Selection);
+
         private void Awake()
         {
             _haptics = Haptics.Create();
@@ -72,7 +74,6 @@ namespace SushiPanic.Game.Feedback
             // The asset outlives a play session in the editor: every session starts with the juice on.
             IsJuiceOn = true;
             _combo = new MergeCombo(_comboWindowSeconds, _maxComboSteps, _comboStepSemitones);
-            _coins = _wallet.Value.Coins;
 
             IBoardService board = _board.Value;
             board.OnItemSpawned += HandleItemSpawned;
@@ -83,7 +84,6 @@ namespace SushiPanic.Game.Feedback
             stations.OnStationUpgraded += HandleStationUpgraded;
             stations.OnStationUnlocked += HandleStationUnlocked;
             _orders.Value.OnOrderServed += HandleOrderServed;
-            _wallet.Value.OnCoinsChanged += HandleCoinsChanged;
             _wallet.Value.OnSpendRefused += HandleSpendRefused;
             _gates.Value.OnGateBought += HandleGateBought;
             _floor.Value.OnFurniturePlaced += HandleFurnitureLanded;
@@ -115,7 +115,6 @@ namespace SushiPanic.Game.Feedback
 
             if (_wallet.IsResolved)
             {
-                _wallet.Value.OnCoinsChanged -= HandleCoinsChanged;
                 _wallet.Value.OnSpendRefused -= HandleSpendRefused;
             }
 
@@ -145,17 +144,6 @@ namespace SushiPanic.Game.Feedback
         private void HandleStationUnlocked(int station) => Play(SoundCue.PowerUp, HapticCue.Success);
 
         private void HandleOrderServed(int table, Order order, int coins) => Play(SoundCue.Chime, HapticCue.Light);
-
-        // Earning ticks; spending is already heard on what was bought.
-        private void HandleCoinsChanged(int coins)
-        {
-            if (coins > _coins)
-            {
-                Play(SoundCue.CoinTick, HapticCue.Light);
-            }
-
-            _coins = coins;
-        }
 
         private void HandleSpendRefused(int price) => Play(SoundCue.Buzz, HapticCue.Warning);
 

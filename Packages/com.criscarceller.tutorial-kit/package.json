@@ -1,0 +1,15 @@
+{
+  "name": "com.criscarceller.tutorial-kit",
+  "version": "0.1.0",
+  "displayName": "Tutorial Kit",
+  "description": "Step-based first-time tutorials for uGUI games: dialogue, with or without a character, pointers, waits for game events and feature reveals, with an input gate that only lets touches through to what the step asks for. Game-agnostic: the game supplies the targets, the conditions and where progress is saved.",
+  "unity": "6000.0",
+  "dependencies": {
+    "com.unity.ugui": "2.0.0"
+  },
+  "keywords": [
+    "tutorial",
+    "ftue",
+    "onboarding"
+  ]
+}
