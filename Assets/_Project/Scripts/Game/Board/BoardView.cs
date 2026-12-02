@@ -195,7 +195,7 @@ namespace SushiPanic.Game.Board
 
         private void Show(ItemView view, Item item)
         {
-            view.Show(item, _dishes.Mesh(item.Chain), _dishes.Material(item));
+            view.Show(item, _dishes.Model(item), _dishes.DishMaterial, !_dishes.HasOwnModel(item));
             view.SetWanted(_orders.Value.IsWanted(item));
         }
 

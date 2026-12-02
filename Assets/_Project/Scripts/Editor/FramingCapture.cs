@@ -16,7 +16,6 @@ using SushiPanic.Game.Rules;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace SushiPanic.Editor
@@ -116,7 +115,7 @@ namespace SushiPanic.Editor
                 var item = new Item(cell / 3 % 2, cell % 15 + 1);
                 ItemView view = Object.Instantiate(prefab);
                 view.Setup(feel, Vector3.right, camera.transform.rotation, dragHandler: null, onRetired: null);
-                view.Show(item, dishes.Mesh(item.Chain), dishes.Material(item));
+                view.Show(item, dishes.Model(item), dishes.DishMaterial, !dishes.HasOwnModel(item));
                 view.AssignCell(cell, board.GetCellCenter(cell));
                 view.PlaceAtHome();
             }
@@ -170,7 +169,7 @@ namespace SushiPanic.Editor
             var floor = Object.FindFirstObjectByType<DiningFloor>();
             var prefab = AssetDatabase.LoadAssetAtPath<CustomerView>(CatPrefabBuilder.PrefabPath);
             var dishes = AssetDatabase.LoadAssetAtPath<DishCatalogue>(GameplayBuilder.DishCataloguePath);
-            var palette = new GreyboxPalette();
+            Mesh[] coats = CatMeshBuilder.BuildCoats();
             var seat = new List<Vector3>(1);
 
             for (int table = 0; table < furniture.TableSlotCount; table++)
@@ -204,8 +203,8 @@ namespace SushiPanic.Editor
 
                     CustomerView customer = Object.Instantiate(prefab);
                     customer.Setup(new CatFeel(), maxWaypoints: 1, onSeated: null, onDoneEating: null, onGone: null);
-                    Material fur = order.IsVip ? palette.FurWhite : palette.Furs[(table * 2 + dish) % palette.Furs.Length];
-                    customer.Arrive(table, seatCell, order.IsVip, fur, seat, Mathf.Atan2(toTable.x, toTable.z) * Mathf.Rad2Deg,
+                    Mesh coat = order.IsVip ? coats[CatMeshBuilder.WhiteCoat] : coats[(table * 2 + dish) % coats.Length];
+                    customer.Arrive(table, seatCell, order.IsVip, coat, seat, Mathf.Atan2(toTable.x, toTable.z) * Mathf.Rad2Deg,
                         startDelaySeconds: 0f);
                 }
             }
@@ -243,17 +242,11 @@ namespace SushiPanic.Editor
             Object.DestroyImmediate(texture);
         }
 
+        // A plain camera render runs the whole URP frame, post-processing included; a render request skips it.
         private static void Render(Camera camera, RenderTexture target)
         {
-            var request = new RenderPipeline.StandardRequest { destination = target };
-            if (RenderPipeline.SupportsRenderRequest(camera, request))
-            {
-                RenderPipeline.SubmitRenderRequest(camera, request);
-            }
-            else
-            {
-                camera.Render();
-            }
+            camera.targetTexture = target;
+            camera.Render();
         }
     }
 }

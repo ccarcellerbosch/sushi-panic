@@ -292,6 +292,11 @@ Each project writes its budgets down for its reference device: frame rate, main-
   - `new` on classes.
 - **Allocate up front.** Pre-size collections, reuse buffers and pool spawned objects.
 - **Small immutable values are structs:** a grid coordinate, a price, a range.
+- **Draw calls follow renderers, not looks.**
+  - A model built from primitives costs one draw call per part, twice if it casts a shadow.
+  - Bake static parts into one mesh, with the colours in the vertex colours and one shared material.
+  - Keep real shadows for what needs them. A small object can carry a baked contact shadow instead.
+  - Measure with a full screen: the worst case, such as a full board, sets the budget, not the opening scene.
 - **Every collection that grows has a way to shrink.** A queue, history or cache that only ever gets added to is a leak. Give it a cap, an eviction rule, or a moment when it's cleared.
 - **Compute instead of querying** when the maths is simple.
 - **Look things up once.**

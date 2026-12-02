@@ -30,7 +30,15 @@ MonoBehaviour:
     - Sushi Bento
     - Sushi Boat
     - Grand Omakase Platter
-    _mesh: {fileID: 4300000, guid: 15c7a1d6c69e7b34db94983aa34bd041, type: 2}
+    _models:
+    - {fileID: 4300000, guid: 05afba8c8b1b3644aa537331018c74a0, type: 2}
+    - {fileID: 4300000, guid: 8e18e4a6265b92044870092d0fdfe665, type: 2}
+    - {fileID: 4300000, guid: 105ca903c44faa6458e2562f66e3577a, type: 2}
+    - {fileID: 4300000, guid: ea7f719d7a4a6bb4bb16a748c38e647f, type: 2}
+    - {fileID: 4300000, guid: 72d1f10f6afd4844098311cb92bcc80b, type: 2}
+    - {fileID: 4300000, guid: 5be87e49f8a2a0046b88be29c209b89c, type: 2}
+    - {fileID: 4300000, guid: 55112bf6a8aad9744af9c289dd5c3971, type: 2}
+    - {fileID: 4300000, guid: f55e5f50692d0224dbc9ab9de0671527, type: 2}
   - _id: noodle
     _dishNames:
     - Fresh Noodles
@@ -48,7 +56,15 @@ MonoBehaviour:
     - Ramen Set
     - Noodle Feast
     - Golden Ramen Pot
-    _mesh: {fileID: 4300000, guid: 1c0ebbf3aebff834290860227156da67, type: 2}
+    _models:
+    - {fileID: 4300000, guid: e155d0cba2570bf4ab93b4cdb8152872, type: 2}
+    - {fileID: 4300000, guid: 0dea775c534137344abe36759025cc56, type: 2}
+    - {fileID: 4300000, guid: ab6523d39645b2b43ab8abeb41c09fc7, type: 2}
+    - {fileID: 4300000, guid: 4293af99ea8c1c14696539cced431881, type: 2}
+    - {fileID: 4300000, guid: 757db1918857ec4488a6d89e4503147d, type: 2}
+    - {fileID: 4300000, guid: 841f44906ea10ad47833786081508620, type: 2}
+    - {fileID: 4300000, guid: e7bf87492aea65143947a2bfa7318e66, type: 2}
+    - {fileID: 4300000, guid: ba19b735715fb1946810db4aea7d4a54, type: 2}
   _ingredients:
   - _id: nori
     _displayName: Nori
@@ -66,19 +82,20 @@ MonoBehaviour:
     _displayName: Chashu
   - _id: shrimp
     _displayName: Shrimp
-  _levelMaterials:
-  - {fileID: 2100000, guid: c6e22b064d408aa428e178f0732d72d4, type: 2}
-  - {fileID: 2100000, guid: be44d05070f85a64397874ce855508a3, type: 2}
-  - {fileID: 2100000, guid: e1823dc040a2b10408c44fcac3f852de, type: 2}
-  - {fileID: 2100000, guid: 609706b1eb4d79142afd5c969ba12455, type: 2}
-  - {fileID: 2100000, guid: 2a7b270801fd49147829729a02948852, type: 2}
-  - {fileID: 2100000, guid: faa9f2ce694bbc34990ad72aa8fb76a1, type: 2}
-  - {fileID: 2100000, guid: 062476b60b05c494f81c99800284cc74, type: 2}
-  - {fileID: 2100000, guid: ebd7c79bf8238bd40aca56275c00177e, type: 2}
-  - {fileID: 2100000, guid: 1df955203607763449e9993a8c0e1d40, type: 2}
-  - {fileID: 2100000, guid: 3ec7559c6d9f1da4c9fbb4c86b1b3dad, type: 2}
-  - {fileID: 2100000, guid: 86e610aecab79de479312bdc80140085, type: 2}
-  - {fileID: 2100000, guid: 2c7e9bf6e5fba6d4d9325b044c1db691, type: 2}
-  - {fileID: 2100000, guid: bb9fb70cb00eb0c41902ce3992a0a60b, type: 2}
-  - {fileID: 2100000, guid: 5ba56f788a9f26f41a7df29306dc0772, type: 2}
-  - {fileID: 2100000, guid: 38ca521a514af884f91347e81e035166, type: 2}
+  _dishMaterial: {fileID: 2100000, guid: 197d4bb6e09c52841a06be5302ef1579, type: 2}
+  _levelColors:
+  - {r: 0.95, g: 0.42749998, b: 0.42749998, a: 1}
+  - {r: 0.42749998, g: 0.5799634, b: 0.95, a: 1}
+  - {r: 0.73242676, g: 0.95, b: 0.42749998, a: 1}
+  - {r: 0.95, g: 0.42749998, b: 0.8848903, a: 1}
+  - {r: 0.42749998, g: 0.95, b: 0.8626464, a: 1}
+  - {r: 0.95, g: 0.710183, b: 0.42749998, a: 1}
+  - {r: 0.55771965, g: 0.42749998, b: 0.95, a: 1}
+  - {r: 0.44974375, g: 0.95, b: 0.42749998, a: 1}
+  - {r: 0.95, g: 0.42749998, b: 0.6022071, a: 1}
+  - {r: 0.42749998, g: 0.75467056, b: 0.95, a: 1}
+  - {r: 0.90713394, g: 0.95, b: 0.42749998, a: 1}
+  - {r: 0.84040254, g: 0.42749998, b: 0.95, a: 1}
+  - {r: 0.42749998, g: 0.95, b: 0.6879393, a: 1}
+  - {r: 0.95, g: 0.53547585, b: 0.42749998, a: 1}
+  - {r: 0.42749998, g: 0.4719875, b: 0.95, a: 1}

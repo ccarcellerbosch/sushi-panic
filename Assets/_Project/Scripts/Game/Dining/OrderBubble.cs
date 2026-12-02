@@ -3,6 +3,7 @@ using SushiPanic.Domain.Board;
 using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Services;
 using SushiPanic.Game.Dishes;
+using SushiPanic.Game.UI;
 using SushiPanic.Game.Interaction;
 using TMPro;
 using UnityEngine;
@@ -22,6 +23,7 @@ namespace SushiPanic.Game.Dining
         [Tooltip("One slot per dish an order can hold: the dish colour, its level and a tick.")]
         [SerializeField] private GameObject[] _slots = Array.Empty<GameObject>();
         [SerializeField] private MeshRenderer[] _icons = Array.Empty<MeshRenderer>();
+        [SerializeField] private MeshFilter[] _iconMeshes = Array.Empty<MeshFilter>();
         [SerializeField] private TMP_Text[] _levels = Array.Empty<TMP_Text>();
         [SerializeField] private GameObject[] _ticks = Array.Empty<GameObject>();
         [Tooltip("Distance between the dishes of a two-dish order.")]
@@ -34,8 +36,7 @@ namespace SushiPanic.Game.Dining
 
         private int _table;
         private Action<int> _onTapped;
-        private Vector3 _timerFullScale;
-        private Vector3 _timerFullPosition;
+        private BarFill _timerBar;
         private TimeSpan _patience;
 
         /// <summary>Called once, by whoever owns the table's bubble.</summary>
@@ -43,9 +44,16 @@ namespace SushiPanic.Game.Dining
         {
             _table = table;
             _onTapped = onTapped;
-            _timerFullScale = _timerFill.localScale;
-            _timerFullPosition = _timerFill.localPosition;
+            _timerBar = new BarFill(_timerFill);
             transform.rotation = facing;
+
+            // The bubble faces the camera; its dishes keep the world's up, so they look as they do on the board.
+            Quaternion upright = Quaternion.Inverse(facing);
+            foreach (MeshFilter icon in _iconMeshes)
+            {
+                icon.transform.localRotation = upright;
+            }
+
             Hide();
         }
 
@@ -63,7 +71,9 @@ namespace SushiPanic.Game.Dining
 
                 Item dish = order[slot];
                 _slots[slot].transform.localPosition = new Vector3(firstX + slot * _slotSpacingMetres, 0f, 0f);
-                _icons[slot].sharedMaterial = dishes.Material(dish);
+                _iconMeshes[slot].sharedMesh = dishes.Model(dish);
+                _icons[slot].sharedMaterial = dishes.DishMaterial;
+                _levels[slot].gameObject.SetActive(!dishes.HasOwnModel(dish));
                 _levels[slot].SetText("{0}", dish.Level);
                 _ticks[slot].SetActive(false);
             }
@@ -89,14 +99,7 @@ namespace SushiPanic.Game.Dining
         public void OnTapped() => _onTapped(_table);
 
         /// <summary>Shrinks the VIP bar toward its left end: 1 is full patience, 0 is gone.</summary>
-        public void SetTimeLeft(float fraction)
-        {
-            fraction = Mathf.Clamp01(fraction);
-            Vector3 scale = _timerFullScale;
-            scale.x *= fraction;
-            _timerFill.localScale = scale;
-            _timerFill.localPosition = _timerFullPosition - new Vector3(_timerFullScale.x * (1f - fraction) * 0.5f, 0f, 0f);
-        }
+        public void SetTimeLeft(float fraction) => _timerBar.Show(fraction);
 
         private void Update()
         {

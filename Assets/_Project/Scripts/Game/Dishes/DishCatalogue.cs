@@ -37,18 +37,26 @@ namespace SushiPanic.Game.Dishes
             new Ingredient("shrimp", "Shrimp"),
         };
 
-        [Header("Greybox looks, set by the scene builder")]
-        [Tooltip("One colour per level, shared by every chain.")]
-        [SerializeField] private Material[] _levelMaterials = Array.Empty<Material>();
+        [Header("Looks, set by the scene builder")]
+        [Tooltip("Shared by every dish model: the colours are in the models.")]
+        [SerializeField] private Material _dishMaterial;
+        [Tooltip("One colour per level, shared by every chain: the menu chips and the new-dish banner.")]
+        [SerializeField] private Color[] _levelColors = Array.Empty<Color>();
 
         public string DishName(Item item) => _chains[item.Chain].DishName(item.Level);
 
         /// <summary>How many dishes the chain has, which <see cref="Validate"/> checks against the rules.</summary>
         public int LevelCount(int chain) => _chains[chain].DishCount;
 
-        public Mesh Mesh(int chain) => _chains[chain].Mesh;
+        /// <summary>The dish's model; a level past the modelled ones shows the last model (spec §6).</summary>
+        public Mesh Model(Item item) => _chains[item.Chain].Model(item.Level);
 
-        public Material Material(Item item) => _levelMaterials[item.Level - 1];
+        /// <summary>False for a level that borrows the last model: those show their level number.</summary>
+        public bool HasOwnModel(Item item) => item.Level <= _chains[item.Chain].ModelCount;
+
+        public Material DishMaterial => _dishMaterial;
+
+        public Color LevelColor(Item item) => _levelColors[item.Level - 1];
 
         public string IngredientName(string ingredientId)
         {
@@ -89,9 +97,14 @@ namespace SushiPanic.Game.Dishes
                 }
             }
 
-            if (_levelMaterials.Length < longestChain || Array.IndexOf(_levelMaterials, null) >= 0)
+            if (_levelColors.Length < longestChain)
             {
-                problems.Add($"Needs a material for each of the {longestChain} levels. Rebuild the scene.");
+                problems.Add($"Needs a colour for each of the {longestChain} levels. Rebuild the scene.");
+            }
+
+            if (_dishMaterial == null)
+            {
+                problems.Add("No dish material. Rebuild the scene.");
             }
 
             return problems;
@@ -102,7 +115,8 @@ namespace SushiPanic.Game.Dishes
         {
             [SerializeField] private string _id;
             [SerializeField] private string[] _dishNames;
-            [SerializeField] private Mesh _mesh;
+            [Tooltip("Levels 1, 2... in order; the levels after the last share it.")]
+            [SerializeField] private Mesh[] _models = Array.Empty<Mesh>();
 
             public DishChain(string id, params string[] dishNames)
             {
@@ -110,7 +124,9 @@ namespace SushiPanic.Game.Dishes
                 _dishNames = dishNames;
             }
 
-            public Mesh Mesh => _mesh;
+            public int ModelCount => _models.Length;
+
+            public Mesh Model(int level) => _models[Math.Min(level, _models.Length) - 1];
 
             public int DishCount => _dishNames.Length;
 
@@ -128,9 +144,9 @@ namespace SushiPanic.Game.Dishes
                     problems.Add($"Chain '{_id}' needs a name for each of its {rules.LevelCount} levels.");
                 }
 
-                if (_mesh == null)
+                if (_models.Length == 0 || Array.IndexOf(_models, null) >= 0)
                 {
-                    problems.Add($"Chain '{_id}' has no mesh. Rebuild the scene.");
+                    problems.Add($"Chain '{_id}' has no mesh for its dish models. Rebuild the scene.");
                 }
             }
         }

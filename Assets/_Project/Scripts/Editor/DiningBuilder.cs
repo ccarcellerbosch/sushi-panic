@@ -45,7 +45,7 @@ namespace SushiPanic.Editor
         }
 
         public static DiningView CreateView(DiningFloor floor, CustomerView customerPrefab, OrderBubble[] bubbles, DishCatalogue dishes,
-            FeelConfig feel, MessageToastView toast, Camera camera, Material[] furs, Material vipFur)
+            FeelConfig feel, MessageToastView toast, Camera camera, Mesh[] coats, Mesh vipCoat)
         {
             var view = new GameObject("Dining View").AddComponent<DiningView>();
             SerializedFields.Set(view, "_floor", floor);
@@ -55,8 +55,8 @@ namespace SushiPanic.Editor
             SerializedFields.Set(view, "_feel", feel);
             SerializedFields.Set(view, "_toast", toast);
             SerializedFields.Set(view, "_camera", camera);
-            SerializedFields.Set(view, "_furs", furs);
-            SerializedFields.Set(view, "_vipFur", vipFur);
+            SerializedFields.Set(view, "_coats", coats);
+            SerializedFields.Set(view, "_vipCoat", vipCoat);
             SerializedFields.Set(view, "_seatHeightMetres", StoolHeight);
             SerializedFields.Set(view, "_bubbleHeightMetres", BubbleHeight);
             return view;

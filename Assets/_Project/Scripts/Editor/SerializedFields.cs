@@ -44,25 +44,64 @@ namespace SushiPanic.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>Sets a field on each element of a serialized array of plain classes, such as <c>_chains[i]._mesh</c>.</summary>
-        public static void SetInEach(Object target, string arrayField, string elementField, Object[] values)
+        public static void Set(Object target, string field, UnityEngine.Color[] values)
         {
             var serialized = new SerializedObject(target);
-            SerializedProperty array = Property(serialized, arrayField);
-            if (array.arraySize != values.Length)
-            {
-                throw new InvalidOperationException($"{target.name}.{arrayField} has {array.arraySize} elements, {values.Length} values given.");
-            }
-
+            SerializedProperty property = Property(serialized, field);
+            property.arraySize = values.Length;
             for (int i = 0; i < values.Length; i++)
             {
-                SerializedProperty element = array.GetArrayElementAtIndex(i).FindPropertyRelative(elementField)
-                    ?? throw new InvalidOperationException($"{arrayField} elements have no field '{elementField}'.");
-                element.objectReferenceValue = values[i];
+                property.GetArrayElementAtIndex(i).colorValue = values[i];
             }
 
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
+
+        /// <summary>Sets an array field on each element of a serialized array of plain classes, such as <c>_chains[i]._models</c>.</summary>
+        public static void SetInEach(Object target, string arrayField, string elementField, Object[][] values)
+        {
+            var serialized = new SerializedObject(target);
+            SerializedProperty array = ElementsOf(serialized, target, arrayField, values.Length);
+            for (int i = 0; i < values.Length; i++)
+            {
+                SerializedProperty element = Relative(array, i, arrayField, elementField);
+                element.arraySize = values[i].Length;
+                for (int j = 0; j < values[i].Length; j++)
+                {
+                    element.GetArrayElementAtIndex(j).objectReferenceValue = values[i][j];
+                }
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Sets a field on each element of a serialized array of plain classes, such as <c>_pieces[i]._prefab</c>.</summary>
+        public static void SetInEach(Object target, string arrayField, string elementField, Object[] values)
+        {
+            var serialized = new SerializedObject(target);
+            SerializedProperty array = ElementsOf(serialized, target, arrayField, values.Length);
+            for (int i = 0; i < values.Length; i++)
+            {
+                Relative(array, i, arrayField, elementField).objectReferenceValue = values[i];
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static SerializedProperty ElementsOf(SerializedObject serialized, Object target, string arrayField, int count)
+        {
+            SerializedProperty array = Property(serialized, arrayField);
+            if (array.arraySize != count)
+            {
+                throw new InvalidOperationException($"{target.name}.{arrayField} has {array.arraySize} elements, {count} values given.");
+            }
+
+            return array;
+        }
+
+        private static SerializedProperty Relative(SerializedProperty array, int index, string arrayField, string elementField) =>
+            array.GetArrayElementAtIndex(index).FindPropertyRelative(elementField)
+            ?? throw new InvalidOperationException($"{arrayField} elements have no field '{elementField}'.");
 
         private static SerializedProperty Property(SerializedObject serialized, string field) =>
             serialized.FindProperty(field)

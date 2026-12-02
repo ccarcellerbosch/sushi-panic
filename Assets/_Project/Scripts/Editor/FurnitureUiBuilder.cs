@@ -17,8 +17,8 @@ namespace SushiPanic.Editor
     internal static class FurnitureUiBuilder
     {
         private const float Margin = 24f;
-        private const float PillWidth = 220f;
-        private const float PillHeight = 100f;
+        private const float PillWidth = 150f;
+        private const float PillHeight = 120f;
         private const float ShopCardWidth = 940f;
         private const float ShopRowHeight = 170f;
         private const float ShopFirstRowY = -200f;
@@ -26,30 +26,34 @@ namespace SushiPanic.Editor
         /// <summary>The HUD buttons, side by side at the top left, opposite the coin counter and clear of the toasts.</summary>
         public readonly struct HudButtons
         {
-            public HudButtons(Button shop, Button edit, TMP_Text editLabel)
+            public HudButtons(Button shop, Button edit, Image editIcon, Sprite editSprite, Sprite doneSprite)
             {
                 Shop = shop;
                 Edit = edit;
-                EditLabel = editLabel;
+                EditIcon = editIcon;
+                EditSprite = editSprite;
+                DoneSprite = doneSprite;
             }
 
             public Button Shop { get; }
             public Button Edit { get; }
-            public TMP_Text EditLabel { get; }
+            public Image EditIcon { get; }
+            public Sprite EditSprite { get; }
+            public Sprite DoneSprite { get; }
         }
 
+        /// <summary>Square icon buttons, as in the M8 mockup: a shop on vermilion, a chair on wood.</summary>
         public static HudButtons BuildHudButtons(RectTransform parent)
         {
-            Button shop = Button("Shop", parent, Vermilion, out TMP_Text shopLabel);
-            shopLabel.text = "Shop";
+            Button shop = IconButton("Shop", parent, Vermilion, IconPainter.Shop(), out _);
             Place((RectTransform)shop.transform, new Vector2(0f, 1f), new Vector2(Margin + PillWidth * 0.5f, -Margin - PillHeight * 0.5f),
                 new Vector2(PillWidth, PillHeight));
 
-            Button edit = Button("Edit", parent, Wood, out TMP_Text editLabel);
-            editLabel.text = "Edit";
+            Sprite chair = IconPainter.Chair();
+            Button edit = IconButton("Edit", parent, Wood, chair, out Image editIcon);
             Place((RectTransform)edit.transform, new Vector2(0f, 1f), new Vector2(Margin * 2f + PillWidth * 1.5f, -Margin - PillHeight * 0.5f),
                 new Vector2(PillWidth, PillHeight));
-            return new HudButtons(shop, edit, editLabel);
+            return new HudButtons(shop, edit, editIcon, chair, IconPainter.Check());
         }
 
         /// <summary>
@@ -86,7 +90,9 @@ namespace SushiPanic.Editor
 
             var view = root.gameObject.AddComponent<EditModeView>();
             SerializedFields.Set(view, "_toggle", hud.Edit);
-            SerializedFields.Set(view, "_toggleLabel", hud.EditLabel);
+            SerializedFields.Set(view, "_toggleIcon", hud.EditIcon);
+            SerializedFields.Set(view, "_editIcon", hud.EditSprite);
+            SerializedFields.Set(view, "_doneIcon", hud.DoneSprite);
             SerializedFields.Set(view, "_bar", bar.gameObject);
             SerializedFields.Set(view, "_hint", hint.gameObject);
             SerializedFields.Set(view, "_selection", selection.gameObject);

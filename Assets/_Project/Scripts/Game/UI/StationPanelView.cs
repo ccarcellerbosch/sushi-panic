@@ -251,7 +251,7 @@ namespace SushiPanic.Game.UI
                 }
                 else if (board.IsDiscovered(item))
                 {
-                    _menuChips[chip].color = _dishes.Material(item).color;
+                    _menuChips[chip].color = _dishes.LevelColor(item);
                     _menuLevels[chip].SetText("{0}", level);
                 }
                 else

@@ -94,9 +94,17 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 `MainSceneBuilder` generates `Scenes/Main.unity`: change the builder and rebuild, and never edit the scene by hand.
 - `GameplayBuilder` builds the board, stations and sell bin from the rules, and wires the views. `DiningBuilder` builds the floor grid and one order bubble per table slot.
 - `FurnitureBuilder` builds a greybox prefab per piece (a table's stools stand on its seats), the `FurnitureCatalogue` and the layout view; `FurnitureUiBuilder` builds the Shop and Edit buttons, the edit bar and the shop panel.
-- `UiBuilder` builds the canvas, the undo and message toasts and the gate prompt; `HudBuilder` the coin counter.
+- `UiBuilder` builds the canvas, the undo and message toasts and the gate prompt; `HudBuilder` the coin counter with its paw coin.
 - `ItemPrefabBuilder` and `CatPrefabBuilder` build the pooled prefabs; `OrderBubbleBuilder` builds the order bubble.
 - Greybox colours, meshes and primitives live in `GreyboxPalette`, `GreyboxMeshes` and `GreyboxPrimitives`.
+- **Art (M8), all from code:**
+  - `RoomBuilder`: the room (floor, walls, timber, lanterns, scroll, shelf, window, noren, garden).
+  - `AtmosphereBuilder`: post-processing and the navy backdrop.
+  - `DishMeshBuilder` and `CatMeshBuilder`: the dish models and cat coats.
+  - `IconPainter` and `GreyboxTextures`: the HUD icons and the plank texture.
+- **Models and their colours.** `MeshComposer` builds a model from low-poly shapes with each part's colour in the vertex colours, drawn by `Shaders/VertexColourLit.shader` (`GreyboxPalette.VertexColour`).
+  - `MeshBaker` bakes a group of primitives into one such mesh: lit parts in one, glowing parts in another (`VertexGlow`).
+  - Use it for anything static; keep apart what a view moves (badges, signs, the maneki-neko's paw).
 - `SerializedFields` sets private serialized fields the way the inspector would, so runtime classes need no editor-only setters.
 - `SceneWiringTests` fails if any project component in the scene, the item prefab or a furniture prefab has an unassigned reference.
 
@@ -131,6 +139,12 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
   - Use the `Feel` primitives. Every number goes in `FeelConfig`, grouped by actor (`ItemFeel`, `StationFeel`, `SellBinFeel`, `UiFeel`, `CatFeel`, `FurnitureFeel`).
   - Wake the component when the effect starts and let it disable itself once settled, like `StationView` does.
 - **New dish or ingredient name.** Edit `DishCatalogue` (presentation only). Its `Validate` runs at start-up and in `DishCatalogueDataTests`, against the rules.
+- **New or changed dish model.** Add a recipe to `DishMeshBuilder` (eight per chain; later levels reuse the last one and show their number).
+  - Every dish gets a baked contact shadow and must stay under 2k triangles; the builder throws otherwise.
+- **Colours in code.**
+  - Vertex colours reach the shader as they are, so `MeshComposer` converts them with `.linear` (the project is linear).
+  - For glow, use an unlit material with an HDR colour (`GreyboxPalette.Glowing`), not a Lit emission keyword set from code: here, the keyword did not survive a reload.
+- **Checking the look.** The framing capture renders through a full camera render, so it includes post-processing. `Logs/reference/` (git-ignored) holds the M8 mockup for side-by-side checks.
 - **New piece of furniture.** Add it to `RulesSettings` (size, price, shop limit, and seats for a table), its name to `FurnitureCatalogue` in the same order, and its look to `FurnitureBuilder` by id. A table needs a seat per dish an order can hold and a shop limit, since each one opens an order slot.
 - **Changing the starting furniture, the entrance, a reserved area or an obstacle.** Edit the floor in `RulesSettings` (cells of 0.5 m) and rebuild the scene. Validation runs the starting furniture through the player's placement rules.
   - Obstacles are authored to cover the board, stations and sell bin. If those move in the scene, update the obstacles too.

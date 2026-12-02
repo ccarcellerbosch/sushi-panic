@@ -79,7 +79,7 @@ namespace SushiPanic.Game.UI
 
             _dishName.text = _dishes.DishName(dish);
             _bonus.SetText("+{0}", bonus);
-            _icon.color = _dishes.Material(dish).color;
+            _icon.color = _dishes.LevelColor(dish);
             _iconLevel.SetText("{0}", dish.Level);
 
             _pop = new Spring(Feel.BannerPopStartScale);
