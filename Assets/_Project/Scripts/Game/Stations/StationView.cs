@@ -20,7 +20,11 @@ namespace SushiPanic.Game.Stations
     {
         [Tooltip("Index of the station in the rules (Rules Settings > Stations).")]
         [SerializeField, Min(0)] private int _station;
+        [Tooltip("The number of charges, or the unlock price of a locked station.")]
         [SerializeField] private TMP_Text _charges;
+        [Tooltip("Charges against capacity, as in the mockup's station bubble; hidden while the station is locked.")]
+        [SerializeField] private GameObject _chargeBar;
+        [SerializeField] private Transform _chargeFill;
         [SerializeField] private StationPanelView _panel;
         [SerializeField] private FeelConfig _feel;
         [Tooltip("Refusals shake along its horizontal.")]
@@ -33,6 +37,7 @@ namespace SushiPanic.Game.Stations
         private Vector3 _shakeAxis;
         private Spring _squash;
         private Shake _shake;
+        private BarFill _chargeBarFill;
 
         private StationFeel Feel => _feel.Station;
 
@@ -41,6 +46,7 @@ namespace SushiPanic.Game.Stations
             _restPosition = transform.localPosition;
             _baseScale = transform.localScale;
             _shakeAxis = Vector3.ProjectOnPlane(_camera.transform.right, Vector3.up).normalized;
+            _chargeBarFill = new BarFill(_chargeFill);
 
             IStationService stations = _stations.Value;
             stations.OnChargesChanged += HandleChargesChanged;
@@ -124,9 +130,13 @@ namespace SushiPanic.Game.Stations
         private void DrawCharges()
         {
             IStationService stations = _stations.Value;
-            if (stations.IsUnlocked(_station))
+            bool isUnlocked = stations.IsUnlocked(_station);
+            _chargeBar.SetActive(isUnlocked);
+            if (isUnlocked)
             {
-                _charges.SetText("{0}/{1}", stations.Charges(_station), stations.Capacity(_station));
+                int charges = stations.Charges(_station);
+                _chargeBarFill.Show((float)charges / stations.Capacity(_station));
+                _charges.SetText("{0}", charges);
             }
             else
             {

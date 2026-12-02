@@ -25,6 +25,7 @@ namespace SushiPanic.Editor
         // Built-in rounded sprite; a lower multiplier makes the corners rounder.
         private const string RoundedSpritePath = "UI/Skin/UISprite.psd";
         private const float CornerMultiplier = 0.3f;
+        private const float IconPadding = 14f;
 
         /// <summary>Creates the canvas and returns its safe-area child, where every element goes.</summary>
         public static RectTransform CreateCanvas()
@@ -202,6 +203,23 @@ namespace SushiPanic.Editor
 
             label = Text("Label", rect, 46f, Color.white, FontStyles.Bold);
             Stretch(label.rectTransform);
+            return button;
+        }
+
+        internal static Button IconButton(string name, Transform parent, Color color, Sprite sprite, out Image icon)
+        {
+            RectTransform rect = Card(name, parent, color);
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = rect.GetComponent<Image>();
+
+            RectTransform iconRect = Rect("Icon", rect);
+            Stretch(iconRect);
+            iconRect.offsetMin = new Vector2(IconPadding, IconPadding);
+            iconRect.offsetMax = new Vector2(-IconPadding, -IconPadding);
+            icon = iconRect.gameObject.AddComponent<Image>();
+            icon.sprite = sprite;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
             return button;
         }
 

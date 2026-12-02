@@ -16,8 +16,8 @@ namespace SushiPanic.Game.Dining
     {
         private const int NoTable = -1;
 
-        [Tooltip("Body, head, ears and tail: every part that takes the fur colour.")]
-        [SerializeField] private Renderer[] _fur;
+        [Tooltip("The whole cat in one mesh; each coat is a mesh of its own.")]
+        [SerializeField] private MeshFilter _body;
         [Tooltip("Only VIPs wear them.")]
         [SerializeField] private GameObject _sunglasses;
         [Tooltip("Height of the mouth above the feet: served dishes fly there.")]
@@ -67,15 +67,12 @@ namespace SushiPanic.Game.Dining
 
         public void Deactivate() => gameObject.SetActive(false);
 
-        public void Arrive(int table, FloorCell seat, bool isVip, Material fur, List<Vector3> path, float seatYaw, float startDelaySeconds)
+        public void Arrive(int table, FloorCell seat, bool isVip, Mesh coat, List<Vector3> path, float seatYaw, float startDelaySeconds)
         {
             Table = table;
             LastTable = table;
             Seat = seat;
-            foreach (Renderer part in _fur)
-            {
-                part.sharedMaterial = fur;
-            }
+            _body.sharedMesh = coat;
 
             _sunglasses.SetActive(isVip);
             _motion.Place(path[0], seatYaw);

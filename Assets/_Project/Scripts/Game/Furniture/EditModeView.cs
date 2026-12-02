@@ -16,8 +16,6 @@ namespace SushiPanic.Game.Furniture
     /// </summary>
     public sealed class EditModeView : MonoBehaviour, IFurnitureEditor
     {
-        private const string EditLabel = "Edit";
-        private const string DoneLabel = "Done";
 
         // The dining area fills the top half of the screen (spec §10): new pieces land in the middle of it.
         private static readonly Vector3 LandingViewportPoint = new Vector3(0.5f, 0.68f, 0f);
@@ -33,7 +31,11 @@ namespace SushiPanic.Game.Furniture
 
         [Header("HUD")]
         [SerializeField] private Button _toggle;
-        [SerializeField] private TMP_Text _toggleLabel;
+        [SerializeField] private Image _toggleIcon;
+        [Tooltip("Shown while not editing: a chair.")]
+        [SerializeField] private Sprite _editIcon;
+        [Tooltip("Shown while editing: a check mark that ends it.")]
+        [SerializeField] private Sprite _doneIcon;
 
         [Header("Bar, shown in edit mode")]
         [SerializeField] private GameObject _bar;
@@ -194,7 +196,7 @@ namespace SushiPanic.Game.Furniture
 
             _isEditing = isEditing;
             _layout.SetEditable(isEditing);
-            _toggleLabel.SetText(isEditing ? DoneLabel : EditLabel);
+            _toggleIcon.sprite = isEditing ? _doneIcon : _editIcon;
             _bar.SetActive(isEditing);
         }
 

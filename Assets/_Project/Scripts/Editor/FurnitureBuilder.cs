@@ -23,7 +23,7 @@ namespace SushiPanic.Editor
 
         private const float TableHeight = 0.62f;
         private const float TableInset = 0.2f;
-        private const float StoolDiameter = 0.36f;
+        private const float ChairWidth = 0.36f;
 
         // Tall enough to catch a finger on the smallest piece, low enough not to cover the customers behind it.
         private const float TouchHeight = 0.8f;
@@ -82,6 +82,9 @@ namespace SushiPanic.Editor
                     break;
             }
 
+            // One draw call per piece; the maneki-neko's paw stays apart, since it waves.
+            MeshBaker.Bake(model, $"Furniture_{definition.Id}", palette, paw);
+
             var collider = root.AddComponent<BoxCollider>();
             collider.size = new Vector3(width, TouchHeight, depth);
             collider.center = new Vector3(0f, TouchHeight * 0.5f, 0f);
@@ -118,10 +121,24 @@ namespace SushiPanic.Editor
             for (int seat = 0; seat < definition.Seats.Count; seat++)
             {
                 FloorCell cell = definition.Seats[seat];
-                var position = new Vector3((cell.X + 0.5f) * DiningBuilder.CellSize - width * 0.5f, DiningBuilder.StoolHeight * 0.5f,
+                var position = new Vector3((cell.X + 0.5f) * DiningBuilder.CellSize - width * 0.5f, 0f,
                     (cell.Y + 0.5f) * DiningBuilder.CellSize - depth * 0.5f);
-                Cylinder($"Stool {seat}", model, position, StoolDiameter, DiningBuilder.StoolHeight, palette.Cushion);
+                Chair(model, $"Chair {seat}", position, palette);
             }
+        }
+
+        // The cushion top is the seat height the customers sit at; the back stands on the side away from the table.
+        private static void Chair(Transform model, string name, Vector3 position, GreyboxPalette palette)
+        {
+            Transform chair = Group(name, model);
+            chair.localPosition = position;
+            Vector3 away = new Vector3(position.x, 0f, position.z).normalized;
+            chair.localRotation = Quaternion.LookRotation(away);
+            float seatHeight = DiningBuilder.StoolHeight;
+            Box("Frame", chair, new Vector3(0f, (seatHeight - 0.07f) * 0.5f, 0f), new Vector3(ChairWidth - 0.04f, seatHeight - 0.07f, ChairWidth - 0.04f),
+                palette.TableWood);
+            Box("Cushion", chair, new Vector3(0f, seatHeight - 0.035f, 0f), new Vector3(ChairWidth, 0.07f, ChairWidth), palette.CushionGreen);
+            Box("Back", chair, new Vector3(0f, seatHeight + 0.12f, ChairWidth * 0.5f - 0.02f), new Vector3(ChairWidth, 0.24f, 0.05f), palette.TableWood);
         }
 
         private static void BuildBamboo(Transform model, GreyboxPalette palette)
@@ -150,7 +167,7 @@ namespace SushiPanic.Editor
         }
 
         /// <summary>A white beckoning cat on a red cushion, facing the player. Returns the raised paw, which waves.</summary>
-        private static Transform BuildManekiNeko(Transform model, GreyboxPalette palette)
+        internal static Transform BuildManekiNeko(Transform model, GreyboxPalette palette)
         {
             Material white = palette.FurWhite;
             Box("Cushion", model, new Vector3(0f, 0.05f, 0f), new Vector3(0.4f, 0.1f, 0.4f), palette.Collar);

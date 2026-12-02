@@ -21,7 +21,6 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
-using static SushiPanic.Editor.GreyboxPrimitives;
 
 namespace SushiPanic.Editor
 {
@@ -40,11 +39,7 @@ namespace SushiPanic.Editor
         public const string RulesSettingsPath = "Assets/_Project/Settings/RulesSettings.asset";
         private const string GestureSettingsPath = "Assets/_Project/Settings/GestureSettings.asset";
         private const string FeelConfigPath = "Assets/_Project/Settings/FeelConfig.asset";
-        private const float WallHeight = 2.4f;
-        private const float WallThickness = 0.2f;
-        private const float DoorwayWidth = 1.2f;
 
-        private static readonly Vector2 FloorSize = new Vector2(7.2f, 9.6f);
         private static readonly Color NightBackground = new Color32(20, 26, 46, 255);
 
         [MenuItem("Sushi Panic/Scene/Rebuild Main Scene")]
@@ -67,7 +62,7 @@ namespace SushiPanic.Editor
             CreateKeyLight();
 
             DiningFloor floor = DiningBuilder.CreateFloor(rules.Floor);
-            CreateEnvironment(palette, doorwayZ: floor.CellCenter(rules.Floor.Entrance).z);
+            RoomBuilder.Build(palette, doorwayZ: floor.CellCenter(rules.Floor.Entrance).z);
             var bubbleLooks = new OrderBubbleBuilder.Looks(palette.Bubble, palette.BubbleReady, palette.Tick, palette.VipTimer, palette.TimerTrack);
             OrderBubble[] bubbles = DiningBuilder.CreateBubbles(rules.TableSlotCount, bubbleLooks);
 
@@ -75,9 +70,11 @@ namespace SushiPanic.Editor
 
             // Pose the camera now: world labels face it, and the Scene and Game views match what the player sees.
             cameraRig.Initialize(camera, board.Center);
+            AtmosphereBuilder.CreateVolume();
+            AtmosphereBuilder.CreateBackdrop(camera, cameraRig.Framing.MaxSize, palette);
 
             SellBinView sellBin = GameplayBuilder.CreateSellBin(palette, feel);
-            DishCatalogue dishes = GameplayBuilder.CreateDishCatalogue(rules);
+            DishCatalogue dishes = GameplayBuilder.CreateDishCatalogue(rules, palette);
             FurnitureCatalogue furniture = FurnitureBuilder.CreateCatalogue(rules, palette, feel);
 
             // Later siblings draw on top: the panels cover the HUD and the toasts.
@@ -92,10 +89,12 @@ namespace SushiPanic.Editor
             FurnitureUiBuilder.BuildShopPanel(ui, hudButtons, rules, furniture, editMode, feel);
             GatePromptView gatePrompt = UiBuilder.BuildGatePrompt(ui, dishes, feel);
 
-            GameplayBuilder.CreateStations(rules, board, palette, feel, camera, stationPanel);
+            GameplayBuilder.CreateStations(rules, board, palette, feel, camera, stationPanel, dishes);
 
-            CustomerView customer = CatPrefabBuilder.Build(palette.Furs[0], palette.CatEyes, palette.Sunglasses);
-            DiningView dining = DiningBuilder.CreateView(floor, customer, bubbles, dishes, feel, toast, camera, palette.Furs, palette.FurWhite);
+            Mesh[] coats = CatMeshBuilder.BuildCoats();
+            CustomerView customer = CatPrefabBuilder.Build(coats[0], palette.VertexColour, palette.Sunglasses);
+            DiningView dining = DiningBuilder.CreateView(floor, customer, bubbles, dishes, feel, toast, camera, coats,
+                coats[CatMeshBuilder.WhiteCoat]);
             FurnitureLayoutView furnitureLayout = FurnitureBuilder.CreateLayoutView(floor, furniture, feel, editMode);
             FurnitureUiBuilder.WireEditMode(editMode, furnitureLayout, floor, dining, furniture, toast, camera);
             GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dining, dishes, feel, camera, palette);
@@ -148,9 +147,10 @@ namespace SushiPanic.Editor
         {
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color32(112, 120, 164, 255);
-            RenderSettings.ambientEquatorColor = new Color32(92, 82, 100, 255);
-            RenderSettings.ambientGroundColor = new Color32(40, 36, 50, 255);
+            // Warm and bright inside, as in the mockup: the night stays outside the diorama.
+            RenderSettings.ambientSkyColor = new Color32(156, 146, 172, 255);
+            RenderSettings.ambientEquatorColor = new Color32(150, 116, 100, 255);
+            RenderSettings.ambientGroundColor = new Color32(84, 62, 58, 255);
         }
 
         private static Camera CreateCamera()
@@ -172,39 +172,14 @@ namespace SushiPanic.Editor
             var go = new GameObject("Key Light");
             var light = go.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color32(255, 214, 170, 255);
-            light.intensity = 1.2f;
+            light.color = new Color32(255, 226, 190, 255);
+            light.intensity = 1.1f;
             light.shadows = LightShadows.Soft;
+
+            // Soft, cosy shadows: they ground the furniture without darkening the room.
+            light.shadowStrength = 0.55f;
             go.AddComponent<UniversalAdditionalLightData>();
             go.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
-        }
-
-        /// <param name="doorwayZ">Middle of the doorway in the right wall, in front of the floor plan's entrance.</param>
-        private static void CreateEnvironment(GreyboxPalette palette, float doorwayZ)
-        {
-            float doorwayMinZ = doorwayZ - DoorwayWidth * 0.5f;
-            float doorwayMaxZ = doorwayZ + DoorwayWidth * 0.5f;
-            Transform root = Group("Environment");
-            float halfX = FloorSize.x * 0.5f;
-            float halfZ = FloorSize.y * 0.5f;
-            float wallY = WallHeight * 0.5f;
-
-            Box("Diorama Base", root, new Vector3(0f, -0.3f, 0f), new Vector3(FloorSize.x + 0.8f, 0.5f, FloorSize.y + 0.8f), palette.Base);
-            Box("Floor", root, new Vector3(0f, -0.05f, 0f), new Vector3(FloorSize.x, 0.1f, FloorSize.y), palette.Floor);
-
-            // Cut-away: walls only on the far sides (+Z back, +X right), so the camera always sees in.
-            Box("Back Wall", root, new Vector3(0f, wallY, halfZ + WallThickness * 0.5f),
-                new Vector3(FloorSize.x + WallThickness * 2f, WallHeight, WallThickness), palette.Wall);
-
-            float rightX = halfX + WallThickness * 0.5f;
-            float frontLength = doorwayMinZ + halfZ;
-            float backLength = halfZ - doorwayMaxZ;
-            Box("Right Wall", root, new Vector3(rightX, wallY, -halfZ + frontLength * 0.5f),
-                new Vector3(WallThickness, WallHeight, frontLength), palette.Wall);
-            Box("Right Wall (Back)", root, new Vector3(rightX, wallY, doorwayMaxZ + backLength * 0.5f),
-                new Vector3(WallThickness, WallHeight, backLength), palette.Wall);
-            Box("Doorway Lintel", root, new Vector3(rightX, WallHeight - 0.25f, doorwayZ),
-                new Vector3(WallThickness, 0.5f, DoorwayWidth), palette.Wall);
         }
 
         private static EventSystem CreateEventSystem()

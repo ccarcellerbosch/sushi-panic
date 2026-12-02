@@ -15,6 +15,10 @@ namespace SushiPanic.Editor
     {
         private const float LevelFontSize = 2.2f;
 
+        // Dishes are modelled 0.4-0.5 m wide; in a slot they shrink to the bubble's scale.
+        private const float IconScale = 0.5f;
+        private static readonly Vector3 IconPosition = new Vector3(0f, -0.04f, -0.12f);
+
         // Bigger than the bubble, so a finger catches it easily.
         private static readonly Vector3 TouchSize = new Vector3(0.72f, 0.5f, 0.12f);
         private static readonly Color TextColor = new Color32(58, 34, 26, 255);
@@ -49,13 +53,22 @@ namespace SushiPanic.Editor
 
             var slots = new Object[Order.MaxDishes];
             var icons = new Object[Order.MaxDishes];
+            var iconMeshes = new Object[Order.MaxDishes];
             var levels = new Object[Order.MaxDishes];
             var ticks = new Object[Order.MaxDishes];
             for (int index = 0; index < Order.MaxDishes; index++)
             {
                 var slot = new GameObject($"Dish {index}");
                 slot.transform.SetParent(root.transform, false);
-                GameObject icon = Flat(PrimitiveType.Sphere, "Icon", slot.transform, new Vector3(0f, 0.02f, -0.03f), new Vector3(0.22f, 0.22f, 0.02f), looks.Waiting);
+                // A small copy of the dish, in front of the bubble; the view sets its model and keeps it upright.
+                var icon = new GameObject("Icon");
+                icon.transform.SetParent(slot.transform, false);
+                icon.transform.localPosition = IconPosition;
+                icon.transform.localScale = Vector3.one * IconScale;
+                var iconMesh = icon.AddComponent<MeshFilter>();
+                var iconRenderer = icon.AddComponent<MeshRenderer>();
+                iconRenderer.sharedMaterial = looks.Waiting;
+                iconRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
                 var labelObject = new GameObject("Level");
                 labelObject.transform.SetParent(slot.transform, false);
@@ -68,6 +81,7 @@ namespace SushiPanic.Editor
                 label.textWrappingMode = TextWrappingModes.NoWrap;
                 label.color = TextColor;
                 label.text = "2";
+                label.fontSharedMaterial = ItemPrefabBuilder.OutlinedLabel(label.fontSharedMaterial);
 
                 // A check mark from two strokes, at the icon's top right.
                 var tick = new GameObject("Tick");
@@ -78,7 +92,8 @@ namespace SushiPanic.Editor
                 tick.SetActive(false);
 
                 slots[index] = slot;
-                icons[index] = icon.GetComponent<MeshRenderer>();
+                icons[index] = iconRenderer;
+                iconMeshes[index] = iconMesh;
                 levels[index] = label;
                 ticks[index] = tick;
             }
@@ -90,12 +105,14 @@ namespace SushiPanic.Editor
             GameObject fill = Flat(PrimitiveType.Cube, "Fill", timer.transform, new Vector3(0f, 0f, -0.006f), new Vector3(0.42f, 0.028f, 0.01f), looks.Timer);
             timer.SetActive(false);
 
+            GreyboxPrimitives.WithoutShadows(root.transform);
             var view = root.AddComponent<OrderBubble>();
             SerializedFields.Set(view, "_background", background.GetComponent<MeshRenderer>());
             SerializedFields.Set(view, "_waitingMaterial", looks.Waiting);
             SerializedFields.Set(view, "_readyMaterial", looks.Ready);
             SerializedFields.Set(view, "_slots", slots);
             SerializedFields.Set(view, "_icons", icons);
+            SerializedFields.Set(view, "_iconMeshes", iconMeshes);
             SerializedFields.Set(view, "_levels", levels);
             SerializedFields.Set(view, "_ticks", ticks);
             SerializedFields.Set(view, "_timer", timer);

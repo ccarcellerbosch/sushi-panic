@@ -40,10 +40,10 @@ namespace SushiPanic.Game.Dining
         [SerializeField] private MessageToastView _toast;
         [Tooltip("Order bubbles face it.")]
         [SerializeField] private Camera _camera;
-        [Tooltip("Fur colours, given to customers in turn (spec §11).")]
-        [SerializeField] private Material[] _furs = Array.Empty<Material>();
-        [Tooltip("Always the same for VIPs, light enough for their sunglasses to show.")]
-        [SerializeField] private Material _vipFur;
+        [Tooltip("Coats, given to customers in turn (spec §11).")]
+        [SerializeField] private Mesh[] _coats = Array.Empty<Mesh>();
+        [Tooltip("Always the same for VIPs: white, so their sunglasses show.")]
+        [SerializeField] private Mesh _vipCoat;
         [Tooltip("Height of the stool top, where a seated customer sits.")]
         [SerializeField, Min(0f)] private float _seatHeightMetres = 0.32f;
         [Tooltip("Where customers appear and vanish, from the entrance cell: outside the door.")]
@@ -268,8 +268,8 @@ namespace SushiPanic.Game.Dining
                 }
 
                 CustomerView customer = _pool.Get();
-                Material fur = order.IsVip ? _vipFur : _furs[_arrivals++ % _furs.Length];
-                customer.Arrive(table, seat, order.IsVip, fur, _points, SeatYaw(layout, seat), dish * _groupStaggerSeconds);
+                Mesh coat = order.IsVip ? _vipCoat : _coats[_arrivals++ % _coats.Length];
+                customer.Arrive(table, seat, order.IsVip, coat, _points, SeatYaw(layout, seat), dish * _groupStaggerSeconds);
                 _seated[table][dish] = customer;
                 _customersAt[table]++;
             }

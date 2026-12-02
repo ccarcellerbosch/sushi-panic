@@ -47,11 +47,13 @@ namespace SushiPanic.Game.Board
             _label.transform.rotation = labelRotation;
         }
 
-        public void Show(Item item, Mesh mesh, Material material)
+        /// <param name="showLevel">For a dish without a model of its own, which needs its number to be told apart.</param>
+        public void Show(Item item, Mesh mesh, Material material, bool showLevel)
         {
             Item = item;
             _meshFilter.sharedMesh = mesh;
             _renderer.sharedMaterial = material;
+            _label.gameObject.SetActive(showLevel);
             _label.SetText("{0}", item.Level);
         }
 
