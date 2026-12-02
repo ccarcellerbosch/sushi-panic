@@ -9,7 +9,7 @@ namespace SushiPanic.Game.Feedback
     /// punch, and the "New dish!" banner pops in.
     /// </summary>
     [Serializable]
-    public sealed class UiFeel
+    public sealed class UiFeel : FeelGroup
     {
         [Tooltip("Amplitude in canvas pixels.")]
         [SerializeField] private ShakeTuning _buttonNo = new ShakeTuning(14f, 10f, 0.35f);
@@ -29,14 +29,14 @@ namespace SushiPanic.Game.Feedback
         [SerializeField, Range(0.1f, 1f)] private float _bannerPopStartScale = 0.5f;
         [SerializeField] private SpringTuning _bannerPop = new SpringTuning(5f, 0.35f);
 
-        public ShakeTuning ButtonNo => _buttonNo;
-        public float NotEnoughCoinsSeconds => _notEnoughCoinsSeconds;
+        public ShakeTuning ButtonNo => IsCalm ? Still : _buttonNo;
+        public float NotEnoughCoinsSeconds => IsCalm ? 0f : _notEnoughCoinsSeconds;
         public Color NotEnoughCoinsColor => _notEnoughCoinsColor;
         public float BannerSeconds => _bannerSeconds;
-        public float BannerPopStartScale => _bannerPopStartScale;
-        public SpringTuning BannerPop => _bannerPop;
-        public float CoinRollSharpness => _coinRollSharpness;
-        public float CoinPunchImpulse => _coinPunchImpulse;
+        public float BannerPopStartScale => IsCalm ? 1f : _bannerPopStartScale;
+        public SpringTuning BannerPop => IsCalm ? Settled : _bannerPop;
+        public float CoinRollSharpness => IsCalm ? Instant : _coinRollSharpness;
+        public float CoinPunchImpulse => IsCalm ? 0f : _coinPunchImpulse;
         public SpringTuning CoinPunch => _coinPunch;
     }
 }

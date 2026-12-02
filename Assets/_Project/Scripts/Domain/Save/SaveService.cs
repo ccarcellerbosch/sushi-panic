@@ -9,6 +9,7 @@ using SushiPanic.Domain.Gates;
 using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Stations;
+using SushiPanic.Domain.Tutorial;
 
 namespace SushiPanic.Domain.Save
 {
@@ -17,7 +18,7 @@ namespace SushiPanic.Domain.Save
         private static readonly Type[] DependsOn =
         {
             typeof(IWalletService), typeof(IGateService), typeof(IBoardService), typeof(IStationService), typeof(IFloorService),
-            typeof(IOrderService),
+            typeof(IOrderService), typeof(ITutorialService),
         };
 
         private readonly IClock _clock;
@@ -40,6 +41,9 @@ namespace SushiPanic.Domain.Save
             // The floor before the orders: customers sit at tables that must already stand.
             ServiceLocator.GetService<IFloorService>(),
             ServiceLocator.GetService<IOrderService>(),
+
+            // Last: it asks the board and the orders what the player can do next.
+            ServiceLocator.GetService<ITutorialService>(),
         };
 
         public SaveData Capture()

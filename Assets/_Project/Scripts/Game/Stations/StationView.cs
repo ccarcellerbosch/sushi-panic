@@ -29,6 +29,7 @@ namespace SushiPanic.Game.Stations
         [SerializeField] private FeelConfig _feel;
         [Tooltip("Refusals shake along its horizontal.")]
         [SerializeField] private Camera _camera;
+        [SerializeField] private VfxPlayer _vfx;
 
         private readonly LazyService<IStationService> _stations = new LazyService<IStationService>();
 
@@ -38,6 +39,9 @@ namespace SushiPanic.Game.Stations
         private Spring _squash;
         private Shake _shake;
         private BarFill _chargeBarFill;
+
+        // Where puffs and flashes appear: about the counter's top.
+        private const float EffectHeightMetres = 0.9f;
 
         private StationFeel Feel => _feel.Station;
 
@@ -82,7 +86,15 @@ namespace SushiPanic.Game.Stations
             if (_stations.Value.Tap(_station) == TapOutcome.Spawned)
             {
                 Bounce();
+                _vfx.Play(VfxCue.Puff, transform.position + Vector3.up * EffectHeightMetres);
             }
+        }
+
+        // Spec §12, "Upgrade": rings rise round the station as it bounces.
+        private void Celebrate()
+        {
+            Bounce();
+            _vfx.Play(VfxCue.LevelUp, transform.position);
         }
 
         private void Bounce()
@@ -97,6 +109,7 @@ namespace SushiPanic.Game.Stations
             {
                 _shake = Feel.No.Start();
                 enabled = true;
+                _vfx.Play(VfxCue.Refusal, transform.position + Vector3.up * EffectHeightMetres);
             }
         }
 
@@ -113,7 +126,7 @@ namespace SushiPanic.Game.Stations
             if (station == _station)
             {
                 DrawCharges();
-                Bounce();
+                Celebrate();
             }
         }
 
@@ -123,7 +136,7 @@ namespace SushiPanic.Game.Stations
             if (station == _station)
             {
                 DrawCharges();
-                Bounce();
+                Celebrate();
             }
         }
 

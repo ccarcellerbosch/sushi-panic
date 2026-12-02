@@ -2,6 +2,7 @@ using SushiPanic.Domain.Economy;
 using SushiPanic.Domain.Services;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
+using SushiPanic.Game.Feedback;
 using SushiPanic.Game.Platform;
 using SushiPanic.Game.Save;
 using SushiPanic.Game.UI;
@@ -20,6 +21,8 @@ namespace SushiPanic.Game.Debugging
     /// </summary>
     public sealed class DebugHud : MonoBehaviour
     {
+        private const string JuiceOnLabel = "Juice: on";
+        private const string JuiceOffLabel = "Juice: off";
         private const float RefreshIntervalSeconds = 0.25f;
         private const int CheatCoins = 100;
         private const string StatsFormat =
@@ -34,6 +37,8 @@ namespace SushiPanic.Game.Debugging
         private CameraRig _cameraRig;
         private BoardGrid _board;
         private AutosaveDriver _autosave;
+        private FeedbackDirector _feedback;
+        private TMP_Text _juiceLabel;
         private TMP_Text _stats;
         private ProfilerRecorder _gcAllocated;
 
@@ -42,12 +47,13 @@ namespace SushiPanic.Game.Debugging
         private float _worstFrame;
         private long _worstAllocatedBytes;
 
-        public void Initialize(Camera camera, CameraRig cameraRig, BoardGrid board, AutosaveDriver autosave)
+        public void Initialize(Camera camera, CameraRig cameraRig, BoardGrid board, AutosaveDriver autosave, FeedbackDirector feedback)
         {
             _camera = camera;
             _cameraRig = cameraRig;
             _board = board;
             _autosave = autosave;
+            _feedback = feedback;
             _gcAllocated = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             BuildUi();
         }
@@ -123,6 +129,9 @@ namespace SushiPanic.Game.Debugging
             CreateButton(safeArea, "Reset view", new Vector2(744f, 164f), ResetCamera);
             CreateButton(safeArea, "+100 coins", new Vector2(744f, 94f), AddCoins);
             CreateButton(safeArea, "New game", new Vector2(744f, 24f), StartNewGame);
+
+            // The juice toggle of spec §12, for the before/after video.
+            _juiceLabel = CreateButton(safeArea, JuiceOnLabel, new Vector2(744f, 234f), ToggleJuice);
         }
 
         private void ResetCamera() => _cameraRig.ResetView(animate: true);
@@ -131,7 +140,13 @@ namespace SushiPanic.Game.Debugging
 
         private void StartNewGame() => _autosave.DeleteSaveAndRestart();
 
-        private static void CreateButton(RectTransform parent, string label, Vector2 bottomLeft, UnityAction onClick)
+        private void ToggleJuice()
+        {
+            _feedback.IsJuiceOn = !_feedback.IsJuiceOn;
+            _juiceLabel.text = _feedback.IsJuiceOn ? JuiceOnLabel : JuiceOffLabel;
+        }
+
+        private static TMP_Text CreateButton(RectTransform parent, string label, Vector2 bottomLeft, UnityAction onClick)
         {
             RectTransform rect = CreateRect(label, parent);
             SetBottomLeft(rect, bottomLeft, new Vector2(300f, 60f));
@@ -146,6 +161,7 @@ namespace SushiPanic.Game.Debugging
             TMP_Text text = CreateText(rect, 26f, TextAlignmentOptions.Center);
             text.text = label;
             Stretch(text.rectTransform);
+            return text;
         }
 
         private static TMP_Text CreateText(RectTransform parent, float fontSize, TextAlignmentOptions alignment)

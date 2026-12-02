@@ -42,13 +42,15 @@ namespace SushiPanic.Editor
             return catalogue;
         }
 
-        public static FurnitureLayoutView CreateLayoutView(DiningFloor floor, FurnitureCatalogue catalogue, FeelConfig feel, EditModeView editMode)
+        public static FurnitureLayoutView CreateLayoutView(DiningFloor floor, FurnitureCatalogue catalogue, FeelConfig feel, EditModeView editMode,
+            VfxPlayer vfx)
         {
             var view = new GameObject("Furniture").AddComponent<FurnitureLayoutView>();
             SerializedFields.Set(view, "_floor", floor);
             SerializedFields.Set(view, "_catalogue", catalogue);
             SerializedFields.Set(view, "_feel", feel);
             SerializedFields.Set(view, "_editor", editMode);
+            SerializedFields.Set(view, "_vfx", vfx);
             return view;
         }
 

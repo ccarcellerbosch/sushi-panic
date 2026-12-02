@@ -5,7 +5,7 @@ namespace SushiPanic.Game.Feedback
 {
     /// <summary>How customer cats move (spec §11): a hopping walk, idle breathing, eating and a happy bounce.</summary>
     [Serializable]
-    public sealed class CatFeel
+    public sealed class CatFeel : FeelGroup
     {
         [Header("Walk")]
         [SerializeField, Min(0.1f)] private float _walkSpeedMetresPerSecond = 1.4f;
@@ -28,16 +28,16 @@ namespace SushiPanic.Game.Feedback
 
         public float WalkSpeedMetresPerSecond => _walkSpeedMetresPerSecond;
         public float StepLengthMetres => _stepLengthMetres;
-        public float HopHeightMetres => _hopHeightMetres;
-        public float HopSquash => _hopSquash;
+        public float HopHeightMetres => IsCalm ? 0f : _hopHeightMetres;
+        public float HopSquash => IsCalm ? 0f : _hopSquash;
         public float TurnSharpness => _turnSharpness;
-        public float Breathe => _breathe;
+        public float Breathe => IsCalm ? 0f : _breathe;
         public float BreathePeriodSeconds => _breathePeriodSeconds;
         public float EatSeconds => _eatSeconds;
         public float EatBitesPerSecond => _eatBitesPerSecond;
-        public float EatBob => _eatBob;
+        public float EatBob => IsCalm ? 0f : _eatBob;
         public float CheerSeconds => _cheerSeconds;
         public int CheerHops => _cheerHops;
-        public float CheerHeightMetres => _cheerHeightMetres;
+        public float CheerHeightMetres => IsCalm ? 0f : _cheerHeightMetres;
     }
 }

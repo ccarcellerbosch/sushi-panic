@@ -100,6 +100,29 @@ namespace SushiPanic.Editor
             return colors;
         }
 
+        /// <summary>
+        /// A particle material: the texture's shape, tinted by each particle's colour. Additive for light (flashes,
+        /// sparkles), blended for things (puffs, hearts, coins, confetti).
+        /// </summary>
+        public static Material ParticleMaterial(string name, Texture2D texture, bool isAdditive)
+        {
+            Material material = Load(name, ParticleShader);
+            material.SetColor(BaseColorId, Color.white);
+            material.SetTexture("_BaseMap", texture);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", isAdditive ? 2f : 0f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)(isAdditive ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+            material.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
         // The particle shader multiplies by vertex colour, which the backdrop gradient is painted with.
         private static Material VertexColoured(string name)
         {

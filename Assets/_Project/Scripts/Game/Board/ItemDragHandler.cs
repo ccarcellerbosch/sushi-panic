@@ -21,13 +21,14 @@ namespace SushiPanic.Game.Board
         private readonly BoardView _views;
         private readonly GatePromptView _gatePrompt;
         private readonly ItemFeel _feel;
+        private readonly IItemFeedback _feedback;
         private readonly BoardDragConfinement _confinement;
 
         private int _hoveredCell = NoCell;
         private bool _isOverSellBin;
 
         public ItemDragHandler(BoardGrid grid, SellBinView sellBin, IBoardService board, BoardView views,
-            GatePromptView gatePrompt, ItemFeel feel)
+            GatePromptView gatePrompt, ItemFeel feel, IItemFeedback feedback)
         {
             _grid = grid != null ? grid : throw new ArgumentNullException(nameof(grid));
             _sellBin = sellBin != null ? sellBin : throw new ArgumentNullException(nameof(sellBin));
@@ -35,6 +36,7 @@ namespace SushiPanic.Game.Board
             _views = views != null ? views : throw new ArgumentNullException(nameof(views));
             _gatePrompt = gatePrompt != null ? gatePrompt : throw new ArgumentNullException(nameof(gatePrompt));
             _feel = feel ?? throw new ArgumentNullException(nameof(feel));
+            _feedback = feedback ?? throw new ArgumentNullException(nameof(feedback));
             _confinement = new BoardDragConfinement(grid.SurfaceRect, grid.CellSize * 0.5f);
         }
 
@@ -42,6 +44,7 @@ namespace SushiPanic.Game.Board
         {
             item.Lift();
             PulseMatches(item);
+            _feedback.OnItemPicked();
         }
 
         public void OnItemReleased(ItemView item) => item.SettleHome();
@@ -82,6 +85,7 @@ namespace SushiPanic.Game.Board
             {
                 case DropOutcome.Returned:
                     item.SettleHome();
+                    _feedback.OnItemReturned();
                     break;
 
                 case DropOutcome.GateLocked:
@@ -110,6 +114,7 @@ namespace SushiPanic.Game.Board
                 target.ShakeNo();
             }
 
+            _feedback.OnGateLocked();
             _gatePrompt.Open(item.Cell, targetCell);
         }
 
@@ -135,6 +140,7 @@ namespace SushiPanic.Game.Board
             if (cell != item.Cell && _views.TryGetView(cell, out ItemView target) && WouldMerge(item.Cell, cell))
             {
                 target.Pulse(_feel.HoverWobbleImpulse);
+                _feedback.OnMergeHovered(_grid.GetCellCenter(cell));
             }
         }
 

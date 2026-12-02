@@ -36,6 +36,7 @@ namespace SushiPanic.Game.Dining
         [SerializeField, Min(0f)] private float _bubbleHeightMetres = 2f;
         [SerializeField] private DishCatalogue _dishes;
         [SerializeField] private FeelConfig _feel;
+        [SerializeField] private VfxPlayer _vfx;
         [Tooltip("Shows that dishes are missing when a bubble is tapped too early.")]
         [SerializeField] private MessageToastView _toast;
         [Tooltip("Order bubbles face it.")]
@@ -82,6 +83,9 @@ namespace SushiPanic.Game.Dining
 
             return customer.Mouth;
         }
+
+        /// <summary>Where the table's order bubble floats, once customers have come.</summary>
+        public Vector3 BubblePosition(int table) => _bubbles[table].transform.position;
 
         /// <summary>
         /// True while cats of this table are coming, waiting, eating or walking out. Edit mode leaves such a table
@@ -168,6 +172,9 @@ namespace SushiPanic.Game.Dining
 
         private void HandleOrderServed(int table, Order order, int coins)
         {
+            Vector3 above = _bubbles[table].transform.position;
+            _vfx.Play(VfxCue.Hearts, above);
+            _vfx.Play(VfxCue.Coins, above);
             _bubbles[table].Hide();
             float flight = _feel.Item.ServeArc.DurationSeconds;
             for (int dish = 0; dish < order.Count; dish++)

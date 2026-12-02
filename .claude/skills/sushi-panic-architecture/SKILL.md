@@ -70,6 +70,19 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 5. **`FloorLayout` holds the placement rules,** checked in this order: inside the floor, no overlap, no reserved cell and no other table's seat, the piece's own seats free, then a BFS flood from the entrance that must reach every seat. The floor service writes the same layout into the A* grid after each change.
 6. **A table with customers stays put.** `OrderService` implements `ITableOccupancy`, so the floor refuses a table with an order. `DiningView.HasCustomersAt` also covers cats still eating or walking out. The last table can't be stored.
 
+## Feedback and the tutorial
+
+- **`FeedbackDirector`** plays the sound and vibration columns of spec §12. It listens to the domain events itself, and the board view tells it about picks, hovers and refused drops (`IItemFeedback`).
+  - `SoundPlayer` plays the clips of `SoundBank`, which `SoundSynth` synthesises in the editor.
+  - `AndroidHaptics` makes its `VibrationEffect`s once and plays them with raw JNI calls, so a vibration allocates nothing. `AndroidVibratePermission` adds the permission at build time.
+- **`VfxPlayer`** has one world-space particle system per `VfxCue` (built by `VfxBuilder`) and emits bursts where it is asked. The views that know where things happen call it: stations, board, dining, banner, furniture.
+- **The juice toggle** (debug HUD) mutes sounds, vibrations and particles, and puts `FeelConfig` in calm mode.
+  - Every feel group derives from `FeelGroup`. Calm, it returns flat values: no lift, squash, overshoot, shake or hop, and straight arcs of the same duration.
+  - Views keep references to the groups, so the switch reaches them all. A new decorative number needs its calm value too.
+- **`ITutorialService`** (domain) keeps the beats done as bits and says whether the current beat can be done now (`IsReady`). It caches its board searches until the board or the orders change.
+  - `TutorialView` shows the hint card and moves the paw; it sleeps once the tutorial is done.
+  - Save version 3 holds the beats; older saves skip the tutorial (`SaveData.FirstVersionWithTutorial`).
+
 ## Bootstrap and services
 
 `GameBootstrap` is the entry point of `Main.unity`.
@@ -77,7 +90,7 @@ General practice comes from the `unity-mobile-engineering` skill. This skill onl
 - If a scene reference is missing, it fails with "Rebuild the scene: Sushi Panic/Scene/Rebuild Main Scene".
 - It sets the target frame rate (60, with `vSyncCount = 0`).
 - It creates the debug HUD only when `Debug.isDebugBuild` is true.
-- **Services.** `GameBootstrap` turns `RulesSettings` into a `GameCatalogue`, validates it, then registers `IWalletService`, `IGateService`, `IBoardService`, `IStationService`, `IFloorService`, `IOrderService` and `ISaveService` and calls `ServiceLocator.InitializeAll()`.
+- **Services.** `GameBootstrap` turns `RulesSettings` into a `GameCatalogue`, validates it, then registers `IWalletService`, `IGateService`, `IBoardService`, `IStationService`, `IFloorService`, `IOrderService`, `ITutorialService` and `ISaveService` and calls `ServiceLocator.InitializeAll()`.
 - **The save loads right after,** before any view wakes, so views show the restored game from their first frame.
   - `SaveStore` reads `save.json` in `Application.persistentDataPath`, and `ISaveService.Restore` hands each service its part.
   - A save that can't be read (`SaveDataException`) is set aside as `save.json.bad`. The services are replaced by new ones, and a new game starts.

@@ -10,10 +10,12 @@ using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Save;
 using SushiPanic.Domain.Services;
 using SushiPanic.Domain.Stations;
+using SushiPanic.Domain.Tutorial;
 using SushiPanic.Game.Board;
 using SushiPanic.Game.CameraControl;
 using SushiPanic.Game.Debugging;
 using SushiPanic.Game.Dishes;
+using SushiPanic.Game.Feedback;
 using SushiPanic.Game.Furniture;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Platform;
@@ -51,6 +53,7 @@ namespace SushiPanic.Game
         [SerializeField] private GestureSettings _gestureSettings;
 
         [SerializeField] private AutosaveDriver _autosave;
+        [SerializeField] private FeedbackDirector _feedback;
 
         [Header("Development")]
         [SerializeField] private DebugHud _debugHud;
@@ -77,7 +80,7 @@ namespace SushiPanic.Game
 
             if (Debug.isDebugBuild)
             {
-                _debugHud.Initialize(_camera, _cameraRig, _board, _autosave);
+                _debugHud.Initialize(_camera, _cameraRig, _board, _autosave, _feedback);
             }
             else
             {
@@ -141,6 +144,7 @@ namespace SushiPanic.Game
             ServiceLocator.Register<IStationService>(new StationService(catalogue, clock, random));
             ServiceLocator.Register<IFloorService>(new FloorService(catalogue.Floor, catalogue.Furniture));
             ServiceLocator.Register<IOrderService>(new OrderService(catalogue, clock, random));
+            ServiceLocator.Register<ITutorialService>(new TutorialService());
             ServiceLocator.Register<ISaveService>(new SaveService(clock));
             ServiceLocator.InitializeAll();
         }
@@ -157,6 +161,7 @@ namespace SushiPanic.Game
             Require(_board, nameof(_board));
             Require(_gestureSettings, nameof(_gestureSettings));
             Require(_autosave, nameof(_autosave));
+            Require(_feedback, nameof(_feedback));
             Require(_debugHud, nameof(_debugHud));
         }
 

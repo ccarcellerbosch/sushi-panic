@@ -1,5 +1,7 @@
 using System;
 using SushiPanic.Domain.Board;
+using SushiPanic.Domain.Catalogue;
+using SushiPanic.Domain.Gates;
 using SushiPanic.Domain.Orders;
 using SushiPanic.Domain.Services;
 using SushiPanic.Feel;
@@ -24,6 +26,9 @@ namespace SushiPanic.Game.Board
         [SerializeField] private BoardGrid _grid;
         [SerializeField] private SellBinView _sellBin;
         [SerializeField] private GatePromptView _gatePrompt;
+        [Tooltip("Hears the picks, hovers and refused drops of a drag.")]
+        [SerializeField] private FeedbackDirector _feedback;
+        [SerializeField] private VfxPlayer _vfx;
         [Tooltip("Served dishes fly to its customers.")]
         [SerializeField] private DiningView _dining;
         [SerializeField] private ItemView _itemPrefab;
@@ -34,6 +39,7 @@ namespace SushiPanic.Game.Board
 
         private readonly LazyService<IBoardService> _board = new LazyService<IBoardService>();
         private readonly LazyService<IOrderService> _orders = new LazyService<IOrderService>();
+        private readonly LazyService<IGateService> _gates = new LazyService<IGateService>();
 
         private ItemView[] _views;
         private Pool<ItemView> _pool;
@@ -57,7 +63,7 @@ namespace SushiPanic.Game.Board
             _labelRotation = cameraTransform.rotation;
             _shakeAxis = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
             _views = new ItemView[board.Board.CellCount];
-            _dragHandler = new ItemDragHandler(_grid, _sellBin, board, this, _gatePrompt, Feel);
+            _dragHandler = new ItemDragHandler(_grid, _sellBin, board, this, _gatePrompt, Feel, _feedback);
             _releaseView = ReleaseView;
 
             int capacity = board.Board.CellCount + ItemsInFlight;
@@ -71,6 +77,7 @@ namespace SushiPanic.Game.Board
             board.OnItemSold += HandleItemSold;
             board.OnSaleUndone += HandleSaleUndone;
             board.OnItemServed += HandleItemServed;
+            _gates.Value.OnGateBought += HandleGateBought;
 
             IOrderService orders = _orders.Value;
             orders.OnCustomerArrived += HandleCustomerArrived;
@@ -101,7 +108,14 @@ namespace SushiPanic.Game.Board
                 orders.OnOrderServed -= HandleOrderServed;
                 orders.OnCustomerLeft -= HandleCustomerLeft;
             }
+
+            if (_gates.IsResolved)
+            {
+                _gates.Value.OnGateBought -= HandleGateBought;
+            }
         }
+
+        private void HandleGateBought(int chain, GateDefinition gate) => _vfx.Play(VfxCue.Burst, _grid.Center);
 
         private void ShowBoard(IReadOnlyMergeBoard board)
         {
@@ -130,6 +144,10 @@ namespace SushiPanic.Game.Board
 
         private void HandleItemsMerged(int from, int into, Item result)
         {
+            Vector3 cell = _grid.GetCellCenter(into);
+            _vfx.Play(VfxCue.Ring, cell);
+            _vfx.Play(VfxCue.Sparkles, cell);
+
             ItemView merged = ViewAt(from);
             ItemView target = ViewAt(into);
             _views[from] = null;

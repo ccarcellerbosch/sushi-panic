@@ -77,9 +77,11 @@ namespace SushiPanic.Editor
         }
 
         /// <summary>One station per rules entry, standing behind its output point.</summary>
-        public static void CreateStations(GameCatalogue rules, BoardGrid board, GreyboxPalette palette, FeelConfig feel, Camera camera,
-            StationPanelView panel, DishCatalogue dishes)
+        /// <returns>The stations, in rules order.</returns>
+        public static Transform[] CreateStations(GameCatalogue rules, BoardGrid board, GreyboxPalette palette, FeelConfig feel, Camera camera,
+            StationPanelView panel, DishCatalogue dishes, VfxPlayer vfx)
         {
+            var stations = new Transform[rules.Stations.Count];
             Material[] bodies = { palette.SushiStation, palette.NoodleStation };
             Transform root = Group("Stations");
             for (int index = 0; index < rules.Stations.Count; index++)
@@ -106,6 +108,7 @@ namespace SushiPanic.Editor
                 SerializedFields.Set(view, "_panel", panel);
                 SerializedFields.Set(view, "_feel", feel);
                 SerializedFields.Set(view, "_camera", camera);
+                SerializedFields.Set(view, "_vfx", vfx);
                 Transform sign = CreatePanelSign(body, index, panel, palette, camera);
 
                 WithoutShadows(badge.Root);
@@ -113,7 +116,10 @@ namespace SushiPanic.Editor
 
                 // Counter, props and chef in one mesh; the badge and the sign stay apart, since views drive them.
                 MeshBaker.Bake(body, $"Station_{station.Id}", palette, badge.Root, sign);
+                stations[index] = body;
             }
+
+            return stations;
         }
 
         // Tapping the station spawns; this sign, faced to the camera, opens its panel.
@@ -184,7 +190,7 @@ namespace SushiPanic.Editor
         }
 
         public static void CreateBoardView(BoardGrid board, SellBinView sellBin, GatePromptView gatePrompt, DiningView dining,
-            DishCatalogue dishes, FeelConfig feel, Camera camera, GreyboxPalette palette)
+            FeedbackDirector feedback, VfxPlayer vfx, DishCatalogue dishes, FeelConfig feel, Camera camera, GreyboxPalette palette)
         {
             ItemView itemPrefab = ItemPrefabBuilder.Build(dishes.Model(new Item(0, 1)), dishes.DishMaterial, palette.WantedBadge);
 
@@ -192,6 +198,8 @@ namespace SushiPanic.Editor
             SerializedFields.Set(view, "_grid", board);
             SerializedFields.Set(view, "_sellBin", sellBin);
             SerializedFields.Set(view, "_gatePrompt", gatePrompt);
+            SerializedFields.Set(view, "_feedback", feedback);
+            SerializedFields.Set(view, "_vfx", vfx);
             SerializedFields.Set(view, "_dining", dining);
             SerializedFields.Set(view, "_itemPrefab", itemPrefab);
             SerializedFields.Set(view, "_dishes", dishes);
@@ -288,6 +296,11 @@ namespace SushiPanic.Editor
             var count = countObject.AddComponent<TextMeshPro>();
             count.rectTransform.sizeDelta = new Vector2(0.44f, 0.16f);
             count.fontSize = BadgeFontSize;
+
+            // "Unlock 150" is longer than a count: it shrinks to fit the bubble.
+            count.enableAutoSizing = true;
+            count.fontSizeMin = BadgeFontSize * 0.5f;
+            count.fontSizeMax = BadgeFontSize;
             count.fontStyle = FontStyles.Bold;
             count.alignment = TextAlignmentOptions.Center;
             count.textWrappingMode = TextWrappingModes.NoWrap;

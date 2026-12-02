@@ -6,9 +6,9 @@ using UnityEngine;
 namespace SushiPanic.Editor
 {
     /// <summary>
-    /// Paints the HUD icons of the M8 mockup from simple shapes (circles, rounded boxes, strokes) with anti-aliased
-    /// edges, and saves them as sprites: a shop, a chair, a check mark and a paw-print coin. White glyphs sit on the
-    /// coloured buttons; the coin carries its own colours.
+    /// Paints the HUD icons of the M8 mockup and the particle textures of the feedback effects from simple shapes
+    /// (circles, rounded boxes, triangles, strokes, glows) with anti-aliased edges: a shop, a chair, a check mark and
+    /// a paw-print coin as sprites; dots, rings, sparkles, hearts, squares and coins as textures.
     /// </summary>
     internal static class IconPainter
     {
@@ -19,6 +19,7 @@ namespace SushiPanic.Editor
         private static readonly Color Gold = new Color32(244, 190, 64, 255);
         private static readonly Color GoldRim = new Color32(214, 148, 40, 255);
         private static readonly Color PawBrown = new Color32(150, 92, 34, 255);
+        private static readonly Color Cream = new Color32(255, 246, 228, 255);
 
         public static Sprite Shop() => Paint("Icon_Shop", canvas =>
         {
@@ -47,7 +48,25 @@ namespace SushiPanic.Editor
             canvas.Stroke(new Vector2(54, 90), new Vector2(100, 40), 10, Glyph);
         });
 
-        public static Sprite PawCoin() => Paint("Icon_PawCoin", canvas =>
+        public static Sprite PawCoin() => Paint("Icon_PawCoin", PaintPawCoin);
+
+        /// <summary>The tutorial's pointer: a cream paw with a dark outline, which reads on wood, cream and night.</summary>
+        public static Sprite Pointer() => Paint("Icon_Pointer", canvas =>
+        {
+            Paw(canvas, PawBrown, grow: 6f);
+            Paw(canvas, Cream, grow: 0f);
+        });
+
+        private static void Paw(Canvas canvas, Color color, float grow)
+        {
+            canvas.Circle(64, 82, 24 + grow, color);
+            canvas.Circle(32, 58, 12 + grow, color);
+            canvas.Circle(50, 36, 13 + grow, color);
+            canvas.Circle(78, 36, 13 + grow, color);
+            canvas.Circle(96, 58, 12 + grow, color);
+        }
+
+        private static void PaintPawCoin(Canvas canvas)
         {
             canvas.Circle(64, 64, 60, GoldRim);
             canvas.Circle(64, 62, 52, Gold);
@@ -56,9 +75,65 @@ namespace SushiPanic.Editor
             canvas.Circle(54, 40, 9.5f, PawBrown);
             canvas.Circle(74, 40, 9.5f, PawBrown);
             canvas.Circle(88, 54, 9, PawBrown);
+        }
+
+        /// <summary>The particle textures of the feedback effects: white, so the particles' colours tint them.</summary>
+        public static Texture2D SoftDot() => PaintTexture("Particle_SoftDot", canvas => canvas.Glow(64, 64, 60, Glyph));
+
+        public static Texture2D Ring() => PaintTexture("Particle_Ring", canvas =>
+        {
+            canvas.Circle(64, 64, 58, Glyph);
+            canvas.Circle(64, 64, 46, Color.clear, erase: true);
         });
 
+        // A four-pointed sparkle: two thin diamonds crossed, with a soft core.
+        public static Texture2D Sparkle() => PaintTexture("Particle_Sparkle", canvas =>
+        {
+            canvas.Triangle(new Vector2(64, 4), new Vector2(76, 64), new Vector2(52, 64), Glyph);
+            canvas.Triangle(new Vector2(64, 124), new Vector2(52, 64), new Vector2(76, 64), Glyph);
+            canvas.Triangle(new Vector2(4, 64), new Vector2(64, 52), new Vector2(64, 76), Glyph);
+            canvas.Triangle(new Vector2(124, 64), new Vector2(64, 76), new Vector2(64, 52), Glyph);
+            canvas.Glow(64, 64, 26, Glyph);
+        });
+
+        public static Texture2D Heart() => PaintTexture("Particle_Heart", canvas =>
+        {
+            canvas.Circle(44, 48, 27, Glyph);
+            canvas.Circle(84, 48, 27, Glyph);
+            canvas.Triangle(new Vector2(19, 58), new Vector2(109, 58), new Vector2(64, 112), Glyph);
+        });
+
+        public static Texture2D Square() => PaintTexture("Particle_Square", canvas => canvas.RoundedBox(64, 64, 54, 54, 8, Glyph));
+
+        public static Texture2D Coin() => PaintTexture("Particle_Coin", PaintPawCoin);
+
         private static Sprite Paint(string name, Action<Canvas> draw)
+        {
+            string path = Save(name, draw);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = false;
+            importer.maxTextureSize = Size;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        private static Texture2D PaintTexture(string name, Action<Canvas> draw)
+        {
+            string path = Save(name, draw);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Default;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.maxTextureSize = Size;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static string Save(string name, Action<Canvas> draw)
         {
             var canvas = new Canvas(Size);
             draw(canvas);
@@ -73,15 +148,7 @@ namespace SushiPanic.Editor
             string path = $"{Folder}/{name}.png";
             File.WriteAllBytes(path, png);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-
-            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            importer.textureType = TextureImporterType.Sprite;
-            importer.spriteImportMode = SpriteImportMode.Single;
-            importer.alphaIsTransparency = true;
-            importer.mipmapEnabled = false;
-            importer.maxTextureSize = Size;
-            importer.SaveAndReimport();
-            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            return path;
         }
 
         /// <summary>
@@ -100,8 +167,37 @@ namespace SushiPanic.Editor
 
             public Color[] Pixels { get; }
 
-            public void Circle(float x, float y, float radius, Color color) =>
-                Fill(color, false, (px, py) => radius - Vector2.Distance(new Vector2(px, py), new Vector2(x, y)));
+            public void Circle(float x, float y, float radius, Color color, bool erase = false) =>
+                Fill(color, erase, (px, py) => radius - Vector2.Distance(new Vector2(px, py), new Vector2(x, y)));
+
+            /// <summary>A soft round glow: full at the centre, fading out to the radius.</summary>
+            public void Glow(float x, float y, float radius, Color color)
+            {
+                for (int py = 0; py < _size; py++)
+                {
+                    for (int px = 0; px < _size; px++)
+                    {
+                        float distance = Vector2.Distance(new Vector2(px + 0.5f, py + 0.5f), new Vector2(x, y)) / radius;
+                        float alpha = Mathf.Clamp01(1f - distance);
+                        Blend((_size - 1 - py) * _size + px, color, alpha * alpha);
+                    }
+                }
+            }
+
+            /// <summary>A filled triangle; the corners may come in either order.</summary>
+            public void Triangle(Vector2 a, Vector2 b, Vector2 c, Color color) =>
+                Fill(color, false, (px, py) =>
+                {
+                    var p = new Vector2(px, py);
+                    float sign = Mathf.Sign(Cross(b - a, c - a));
+                    return Mathf.Min(Mathf.Min(Edge(a, b, p, sign), Edge(b, c, p, sign)), Edge(c, a, p, sign));
+                });
+
+            private static float Cross(Vector2 u, Vector2 v) => u.x * v.y - u.y * v.x;
+
+            // Signed distance inside one edge of a triangle.
+            private static float Edge(Vector2 from, Vector2 to, Vector2 point, float sign) =>
+                sign * Cross(to - from, point - from) / (to - from).magnitude;
 
             /// <param name="halfWidth">Half the box's width, corner radius included.</param>
             public void RoundedBox(float x, float y, float halfWidth, float halfHeight, float radius, Color color, bool erase = false) =>
@@ -136,23 +232,29 @@ namespace SushiPanic.Editor
 
                         // Textures store rows bottom-up.
                         int index = (_size - 1 - y) * _size + x;
-                        Color below = Pixels[index];
                         if (erase)
                         {
+                            Color below = Pixels[index];
                             below.a *= 1f - coverage;
                             Pixels[index] = below;
                             continue;
                         }
 
-                        float alpha = color.a * coverage;
-                        float outAlpha = alpha + below.a * (1f - alpha);
-                        Color blended = outAlpha > 0f
-                            ? (color * alpha + below * below.a * (1f - alpha)) / outAlpha
-                            : Color.clear;
-                        blended.a = outAlpha;
-                        Pixels[index] = blended;
+                        Blend(index, color, coverage);
                     }
                 }
+            }
+
+            private void Blend(int index, Color color, float coverage)
+            {
+                Color below = Pixels[index];
+                float alpha = color.a * coverage;
+                float outAlpha = alpha + below.a * (1f - alpha);
+                Color blended = outAlpha > 0f
+                    ? (color * alpha + below * below.a * (1f - alpha)) / outAlpha
+                    : Color.clear;
+                blended.a = outAlpha;
+                Pixels[index] = blended;
             }
         }
     }

@@ -18,6 +18,11 @@ namespace SushiPanic.Game.UI
         // A burst of discoveries can't outgrow this; the oldest waiting one gives way.
         private const int QueueCapacity = 8;
 
+        // Centred, just above the top edge, a few metres in front of the camera.
+
+        private static readonly Vector3 ConfettiViewportPoint = new Vector3(0.5f, 1.02f, 12f);
+
+
         [SerializeField] private RectTransform _panel;
         [SerializeField] private TMP_Text _dishName;
         [SerializeField] private TMP_Text _bonus;
@@ -25,6 +30,9 @@ namespace SushiPanic.Game.UI
         [SerializeField] private TMP_Text _iconLevel;
         [SerializeField] private DishCatalogue _dishes;
         [SerializeField] private FeelConfig _feel;
+        [SerializeField] private VfxPlayer _vfx;
+        [Tooltip("Confetti falls from just above the top of its view.")]
+        [SerializeField] private Camera _camera;
 
         private readonly LazyService<IBoardService> _board = new LazyService<IBoardService>();
         private readonly Item[] _waitingDishes = new Item[QueueCapacity];
@@ -87,6 +95,7 @@ namespace SushiPanic.Game.UI
             _remainingSeconds = Feel.BannerSeconds;
             _panel.gameObject.SetActive(true);
             enabled = true;
+            _vfx.Play(VfxCue.Confetti, _camera.ViewportToWorldPoint(ConfettiViewportPoint));
         }
 
         private void Update()

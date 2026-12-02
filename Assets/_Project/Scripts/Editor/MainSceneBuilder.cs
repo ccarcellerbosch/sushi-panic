@@ -12,6 +12,7 @@ using SushiPanic.Game.Furniture;
 using SushiPanic.Game.Interaction;
 using SushiPanic.Game.Rules;
 using SushiPanic.Game.Save;
+using SushiPanic.Game.Tutorial;
 using SushiPanic.Game.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -70,6 +71,7 @@ namespace SushiPanic.Editor
 
             // Pose the camera now: world labels face it, and the Scene and Game views match what the player sees.
             cameraRig.Initialize(camera, board.Center);
+            VfxPlayer vfx = VfxBuilder.Create();
             AtmosphereBuilder.CreateVolume();
             AtmosphereBuilder.CreateBackdrop(camera, cameraRig.Framing.MaxSize, palette);
 
@@ -84,20 +86,24 @@ namespace SushiPanic.Editor
             EditModeView editMode = FurnitureUiBuilder.BuildEditBar(ui, hudButtons);
             UiBuilder.BuildUndoToast(ui);
             MessageToastView toast = UiBuilder.BuildMessageToast(ui);
-            UiBuilder.BuildNewDishBanner(ui, dishes, feel);
+            UiBuilder.BuildNewDishBanner(ui, dishes, feel, vfx, camera);
+            TutorialView tutorial = TutorialUiBuilder.Build(ui);
             StationPanelView stationPanel = StationPanelBuilder.Build(ui, dishes, feel);
             FurnitureUiBuilder.BuildShopPanel(ui, hudButtons, rules, furniture, editMode, feel);
             GatePromptView gatePrompt = UiBuilder.BuildGatePrompt(ui, dishes, feel);
 
-            GameplayBuilder.CreateStations(rules, board, palette, feel, camera, stationPanel, dishes);
+            Transform[] stations = GameplayBuilder.CreateStations(rules, board, palette, feel, camera, stationPanel, dishes, vfx);
 
             Mesh[] coats = CatMeshBuilder.BuildCoats();
             CustomerView customer = CatPrefabBuilder.Build(coats[0], palette.VertexColour, palette.Sunglasses);
-            DiningView dining = DiningBuilder.CreateView(floor, customer, bubbles, dishes, feel, toast, camera, coats,
+            DiningView dining = DiningBuilder.CreateView(floor, customer, bubbles, dishes, feel, vfx, toast, camera, coats,
                 coats[CatMeshBuilder.WhiteCoat]);
-            FurnitureLayoutView furnitureLayout = FurnitureBuilder.CreateLayoutView(floor, furniture, feel, editMode);
+            FurnitureLayoutView furnitureLayout = FurnitureBuilder.CreateLayoutView(floor, furniture, feel, editMode, vfx);
             FurnitureUiBuilder.WireEditMode(editMode, furnitureLayout, floor, dining, furniture, toast, camera);
-            GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dining, dishes, feel, camera, palette);
+            TutorialUiBuilder.Wire(tutorial, camera, board, dining, stations[0], stations[0].Find("Panel Sign"),
+                (RectTransform)hudButtons.Shop.transform);
+            FeedbackDirector feedback = CreateFeedback(vfx, feel);
+            GameplayBuilder.CreateBoardView(board, sellBin, gatePrompt, dining, feedback, vfx, dishes, feel, camera, palette);
             new GameObject("Rules Ticker").AddComponent<RulesTicker>();
             var autosave = new GameObject("Autosave").AddComponent<AutosaveDriver>();
 
@@ -110,6 +116,7 @@ namespace SushiPanic.Editor
             SerializedFields.Set(bootstrap, "_dishes", dishes);
             SerializedFields.Set(bootstrap, "_furniture", furniture);
             SerializedFields.Set(bootstrap, "_autosave", autosave);
+            SerializedFields.Set(bootstrap, "_feedback", feedback);
             SerializedFields.Set(bootstrap, "_camera", camera);
             SerializedFields.Set(bootstrap, "_cameraRig", cameraRig);
             SerializedFields.Set(bootstrap, "_pointerInput", pointerInput);
@@ -180,6 +187,19 @@ namespace SushiPanic.Editor
             light.shadowStrength = 0.55f;
             go.AddComponent<UniversalAdditionalLightData>();
             go.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
+        }
+
+        // Sound and vibration for the feedback matrix (spec §12); the sounds are synthesised on every rebuild.
+        private static FeedbackDirector CreateFeedback(VfxPlayer vfx, FeelConfig feel)
+        {
+            var feedback = new GameObject("Feedback");
+            var sounds = feedback.AddComponent<SoundPlayer>();
+            SerializedFields.Set(sounds, "_bank", SoundSynth.CreateBank());
+            var director = feedback.AddComponent<FeedbackDirector>();
+            SerializedFields.Set(director, "_sounds", sounds);
+            SerializedFields.Set(director, "_vfx", vfx);
+            SerializedFields.Set(director, "_feel", feel);
+            return director;
         }
 
         private static EventSystem CreateEventSystem()
