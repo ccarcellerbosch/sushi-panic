@@ -93,7 +93,7 @@ namespace SushiPanic.Editor
         }
 
         /// <summary>The "New dish!" banner (spec §4): the dish, its name and its bonus, under the toasts.</summary>
-        public static NewDishBannerView BuildNewDishBanner(RectTransform parent, DishCatalogue dishes, FeelConfig feel)
+        public static NewDishBannerView BuildNewDishBanner(RectTransform parent, DishCatalogue dishes, FeelConfig feel, VfxPlayer vfx, Camera camera)
         {
             RectTransform root = Rect("New Dish Banner", parent);
             Stretch(root);
@@ -127,6 +127,8 @@ namespace SushiPanic.Editor
             SerializedFields.Set(view, "_iconLevel", iconLevel);
             SerializedFields.Set(view, "_dishes", dishes);
             SerializedFields.Set(view, "_feel", feel);
+            SerializedFields.Set(view, "_vfx", vfx);
+            SerializedFields.Set(view, "_camera", camera);
             panel.gameObject.SetActive(false);
             return view;
         }

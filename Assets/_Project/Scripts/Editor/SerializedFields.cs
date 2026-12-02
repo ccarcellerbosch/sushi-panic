@@ -44,6 +44,19 @@ namespace SushiPanic.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        public static void Set(Object target, string field, int[] values)
+        {
+            var serialized = new SerializedObject(target);
+            SerializedProperty property = Property(serialized, field);
+            property.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++)
+            {
+                property.GetArrayElementAtIndex(i).intValue = values[i];
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         public static void Set(Object target, string field, UnityEngine.Color[] values)
         {
             var serialized = new SerializedObject(target);

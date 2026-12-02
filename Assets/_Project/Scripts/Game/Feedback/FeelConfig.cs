@@ -16,11 +16,27 @@ namespace SushiPanic.Game.Feedback
         [SerializeField] private CatFeel _cat = new CatFeel();
         [SerializeField] private FurnitureFeel _furniture = new FurnitureFeel();
 
+        [System.NonSerialized] private bool _isCalm;
+
         public ItemFeel Item => _item;
         public StationFeel Station => _station;
         public SellBinFeel SellBin => _sellBin;
         public UiFeel Ui => _ui;
         public CatFeel Cat => _cat;
         public FurnitureFeel Furniture => _furniture;
+
+        /// <summary>The juice toggle of spec §12: off, every group goes calm. Starts on in every session.</summary>
+        public bool IsJuiceOn
+        {
+            get => !_isCalm;
+            set
+            {
+                _isCalm = !value;
+                foreach (FeelGroup group in new FeelGroup[] { _item, _station, _sellBin, _ui, _cat, _furniture })
+                {
+                    group.SetCalm(_isCalm);
+                }
+            }
+        }
     }
 }

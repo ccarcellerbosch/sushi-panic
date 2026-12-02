@@ -9,7 +9,7 @@ namespace SushiPanic.Game.Feedback
     /// squash when placed, and the maneki-neko waves its paw at every new customer.
     /// </summary>
     [Serializable]
-    public sealed class FurnitureFeel
+    public sealed class FurnitureFeel : FeelGroup
     {
         [Tooltip("Height above the floor while a piece is dragged, in metres.")]
         [SerializeField, Min(0f)] private float _liftMetres = 0.25f;
@@ -27,14 +27,14 @@ namespace SushiPanic.Game.Feedback
         [SerializeField] private float _waveImpulse = 700f;
         [SerializeField] private SpringTuning _wave = new SpringTuning(2.2f, 0.12f);
 
-        public float LiftMetres => _liftMetres;
-        public float FollowSharpness => _followSharpness;
-        public float DropMetres => _dropMetres;
+        public float LiftMetres => IsCalm ? 0f : _liftMetres;
+        public float FollowSharpness => IsCalm ? Instant : _followSharpness;
+        public float DropMetres => IsCalm ? 0f : _dropMetres;
         public float DropSeconds => _dropSeconds;
-        public float LandingSquashImpulse => _landingSquashImpulse;
-        public SpringTuning Squash => _squash;
+        public float LandingSquashImpulse => IsCalm ? 0f : _landingSquashImpulse;
+        public SpringTuning Squash => IsCalm ? Settled : _squash;
         public float SquashBulge => _squashBulge;
-        public float WaveImpulse => _waveImpulse;
+        public float WaveImpulse => IsCalm ? 0f : _waveImpulse;
         public SpringTuning Wave => _wave;
     }
 }

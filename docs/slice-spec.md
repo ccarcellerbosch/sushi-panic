@@ -158,6 +158,8 @@ Coins are the only currency. Pacing targets for a first session, checked in play
 | Time | Beat |
 |---|---|
 | 0:00–0:45 | Tutorial: tap, merge, serve the first order |
+
+The tutorial points out five beats, in order: cook, merge, serve, upgrade, decorate. A paw points where to act and a card says what to do, only while the beat can be done (a pair on the board, an order ready, enough coins). A beat the player has already done is never asked for. Saves from before the tutorial skip it.
 | ~1:30 | First gate: buy Nori |
 | ~3:00 | Unlock the Noodle Station |
 | ~4:00 | First upgrade |
@@ -246,6 +248,9 @@ Textures are ≤ 1024² with ASTC compression.
 ## 12. Game feel: feedback matrix
 
 All values live in a `FeelConfig` ScriptableObject. Feedback reacts to domain events and is decoupled from the logic, so a debug **juice toggle** can switch it off for the before/after video.
+
+- **Juice off:** sounds, vibrations and particles stop. Motion goes calm: things still travel where they must, but in straight lines, without lift, squash, overshoot, shake or hops.
+- **Sounds** are synthesised by editor code, like the art; quick merges climb a semitone each, up to seven steps.
 
 | Event | Motion | Particles / VFX | Audio | Haptics |
 |---|---|---|---|---|

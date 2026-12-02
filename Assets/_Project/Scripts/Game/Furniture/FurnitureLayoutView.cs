@@ -26,6 +26,7 @@ namespace SushiPanic.Game.Furniture
         [SerializeField] private FeelConfig _feel;
         [Tooltip("Gets the taps and drags of every piece.")]
         [SerializeField] private EditModeView _editor;
+        [SerializeField] private VfxPlayer _vfx;
 
         private readonly LazyService<IFloorService> _floorService = new LazyService<IFloorService>();
         private readonly List<FurnitureView> _shown = new List<FurnitureView>();
@@ -151,7 +152,7 @@ namespace SushiPanic.Game.Furniture
         private FurnitureView Create(int furniture)
         {
             FurnitureView view = Instantiate(_catalogue.Prefab(furniture), transform);
-            view.Setup(_feel.Furniture, _editor);
+            view.Setup(_feel.Furniture, _editor, _vfx);
             return view;
         }
 

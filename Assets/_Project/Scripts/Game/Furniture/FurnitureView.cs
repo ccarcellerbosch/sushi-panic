@@ -27,6 +27,7 @@ namespace SushiPanic.Game.Furniture
 
         private FurnitureFeel _feel;
         private IFurnitureEditor _editor;
+        private VfxPlayer _vfx;
         private bool _isDragged;
         private Tween _drop;
         private float _dropFromMetres;
@@ -40,10 +41,11 @@ namespace SushiPanic.Game.Furniture
         public int TableSlot { get; private set; } = PlacedFurniture.NoTable;
 
         /// <summary>Called once, when the pool creates the piece.</summary>
-        public void Setup(FurnitureFeel feel, IFurnitureEditor editor)
+        public void Setup(FurnitureFeel feel, IFurnitureEditor editor, VfxPlayer vfx)
         {
             _feel = feel;
             _editor = editor;
+            _vfx = vfx;
             _footprint.enabled = false;
             _collider.enabled = false;
             enabled = false;
@@ -148,6 +150,7 @@ namespace SushiPanic.Game.Furniture
                 if (!_drop.IsRunning)
                 {
                     _squash.Impulse(_feel.LandingSquashImpulse);
+                    _vfx.Play(VfxCue.Dust, transform.position);
                 }
             }
 

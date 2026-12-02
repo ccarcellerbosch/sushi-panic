@@ -6,7 +6,7 @@ namespace SushiPanic.Game.Feedback
 {
     /// <summary>How merge items move: picked, dragged, dropped, spawned, merged and sold (spec §12).</summary>
     [Serializable]
-    public sealed class ItemFeel
+    public sealed class ItemFeel : FeelGroup
     {
         [Header("Pick and drag")]
         [SerializeField, Min(0f)] private float _liftMetres = 0.3f;
@@ -44,26 +44,26 @@ namespace SushiPanic.Game.Feedback
         [SerializeField] private float _hoverWobbleImpulse = 4f;
         [SerializeField] private ShakeTuning _no = new ShakeTuning(0.06f, 9f, 0.35f);
 
-        public float LiftMetres => _liftMetres;
-        public float PickedScale => _pickedScale;
-        public float FollowSharpness => _followSharpness;
+        public float LiftMetres => IsCalm ? 0f : _liftMetres;
+        public float PickedScale => IsCalm ? 1f : _pickedScale;
+        public float FollowSharpness => IsCalm ? Instant : _followSharpness;
         public float TiltDegreesPerMetrePerSecond => _tiltDegreesPerMetrePerSecond;
-        public float MaxTiltDegrees => _maxTiltDegrees;
+        public float MaxTiltDegrees => IsCalm ? 0f : _maxTiltDegrees;
         public float TiltSharpness => _tiltSharpness;
-        public SpringTuning Settle => _settle;
-        public SpringTuning Scale => _scale;
+        public SpringTuning Settle => IsCalm ? Settled : _settle;
+        public SpringTuning Scale => IsCalm ? Settled : _scale;
         public SpringTuning Squash => _squash;
         public float SquashBulge => _squashBulge;
-        public float SpawnHeightMetres => _spawnHeightMetres;
-        public ArcTuning SpawnArc => _spawnArc;
-        public float LandSquashImpulse => _landSquashImpulse;
-        public ArcTuning MergePull => _mergePull;
-        public float MergePopStartScale => _mergePopStartScale;
-        public SpringTuning MergePop => _mergePop;
-        public ArcTuning SellArc => _sellArc;
-        public ArcTuning ServeArc => _serveArc;
-        public float MatchPulseImpulse => _matchPulseImpulse;
-        public float HoverWobbleImpulse => _hoverWobbleImpulse;
-        public ShakeTuning No => _no;
+        public float SpawnHeightMetres => IsCalm ? 0f : _spawnHeightMetres;
+        public ArcTuning SpawnArc => IsCalm ? Straight(_spawnArc) : _spawnArc;
+        public float LandSquashImpulse => IsCalm ? 0f : _landSquashImpulse;
+        public ArcTuning MergePull => IsCalm ? Straight(_mergePull) : _mergePull;
+        public float MergePopStartScale => IsCalm ? 1f : _mergePopStartScale;
+        public SpringTuning MergePop => IsCalm ? Settled : _mergePop;
+        public ArcTuning SellArc => IsCalm ? Straight(_sellArc) : _sellArc;
+        public ArcTuning ServeArc => IsCalm ? Straight(_serveArc) : _serveArc;
+        public float MatchPulseImpulse => IsCalm ? 0f : _matchPulseImpulse;
+        public float HoverWobbleImpulse => IsCalm ? 0f : _hoverWobbleImpulse;
+        public ShakeTuning No => IsCalm ? Still : _no;
     }
 }
